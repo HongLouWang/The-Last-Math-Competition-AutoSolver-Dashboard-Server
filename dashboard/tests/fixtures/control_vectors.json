@@ -1,0 +1,74 @@
+{
+  "key_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+  "requests": [
+    {
+      "fields": {
+        "v": "1",
+        "id": "req-1",
+        "action": "status",
+        "ts": 1700000000000,
+        "nonce": "aa11bb22",
+        "actor": "session-1",
+        "body": "{}"
+      },
+      "sig": "c67590ffc050730f426f3ae3c4aa4c2593bed5b07c98b88ec9135d1c79db326a"
+    },
+    {
+      "fields": {
+        "v": "1",
+        "id": "req-2",
+        "action": "problems.list",
+        "ts": 1700000001234,
+        "nonce": "cc33dd44",
+        "actor": "session-2",
+        "body": "{\"limit\":20,\"q\":\"素数\"}"
+      },
+      "sig": "bc59cded1c7f6d7131449260d5cf46422b65da95a2f75281025befea652920a0"
+    },
+    {
+      "fields": {
+        "v": "1",
+        "id": "req-3",
+        "action": "config.patch",
+        "ts": 1700000005678,
+        "nonce": "ee55ff66",
+        "actor": "session-3",
+        "body": "{\"confirm\":true,\"patch\":{\"dry_run\":false},\"reason\":\"line1\\nline2\"}"
+      },
+      "sig": "01569d0d1a22aae5c6d79ad1bd3ed0f49d987164f598ab876f8cc805936c4607"
+    }
+  ],
+  "replies": [
+    {
+      "fields": {
+        "id": "req-1",
+        "status": 200,
+        "ts": 1700000000050,
+        "payload": {
+          "data": {
+            "pause": "none",
+            "counts": {
+              "a": 1,
+              "b": 2
+            }
+          }
+        }
+      },
+      "sig": "7537f708f6378cbefcd6556d1187742bf2ee04ec40c596ff486e6e985930345a"
+    },
+    {
+      "fields": {
+        "id": "req-3",
+        "status": 400,
+        "ts": 1700000005700,
+        "payload": {
+          "error": {
+            "code": "confirm_required",
+            "detail": "dry_run requires confirm"
+          }
+        }
+      },
+      "sig": "528d39695cdc5546e8cfb91ea90aef84b6757e6dc53ae8f5ee3275f41ec08cf8"
+    }
+  ]
+}

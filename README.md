@@ -51,3 +51,21 @@ curl -fsS http://127.0.0.1:8011/healthz
    docker compose up -d --build
    ```
 4. Enable the Apache reverse proxy on dedicated port `8089` using `deploy/apache/tlmc-dashboard.conf.example` and allow `8089/tcp` in UFW.
+
+## Access Key, CORS, and Redis Control Channel
+
+1. Set or rotate the single shared browser access key (stores an scrypt hash in `SK/sk.json` and revokes all active
+   sessions):
+   ```bash
+   .venv/bin/python manage.py set_access_key
+   ```
+   The plaintext key is printed once; browsers exchange it at `POST /api/auth/login` for a 30-day sliding Bearer session
+   token (rate-limited to 5 failed attempts/minute/IP).
+2. Configure `SK/sk.json` (or env overrides):
+   - `access_key_hash` (`DASHBOARD_ACCESS_KEY_HASH`): written by `set_access_key`.
+   - `control_hmac_key` (`TLMC_CONTROL_HMAC_KEY`): 64-hex shared key matching AutoResolver's `SK/sk.json`.
+   - `cors_allowed_origins` (`DJANGO_CORS_ALLOWED_ORIGINS`): explicit frontend origin list (never `*`).
+   - `redis_url` (`TLMC_REDIS_URL`): recommended to use a dedicated Redis ACL user restricted to `~tlmc:ctl:*`
+     (`-@all +xadd +blpop +ping`).
+3. All `/api/v1/*` requests are mapped through an allow-list in `dashboard/facade.py` to signed Redis RPC actions handled
+   by `tlmc run control`. No resolver HTTP server or direct PostgreSQL write access is required.

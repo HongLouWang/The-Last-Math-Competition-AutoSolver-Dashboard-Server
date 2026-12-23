@@ -5,6 +5,9 @@
     "localhost"
   ],
   "csrf_trusted_origins": [],
+  "cors_allowed_origins": [],
+  "access_key_hash": "CHANGE_ME_SET_WITH_manage_py_set_access_key",
+  "control_hmac_key": "CHANGE_ME_RANDOM_64_HEX",
   "pg_url": "postgresql://tlmc:CHANGE_ME@127.0.0.1:5432/tlmc",
   "redis_url": "redis://:CHANGE_ME@127.0.0.1:6379/5"
 }

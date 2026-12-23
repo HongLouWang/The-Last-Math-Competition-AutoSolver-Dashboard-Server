@@ -14,7 +14,10 @@ from django.core.exceptions import ImproperlyConfigured
 
 from config.secrets import (
     load_sk,
+    resolve_access_key_hash,
     resolve_allowed_hosts,
+    resolve_control_key,
+    resolve_cors_origins,
     resolve_csrf_trusted_origins,
     resolve_secret_key,
     resolve_service_url,
@@ -46,10 +49,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "corsheaders",
     "dashboard",
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -57,6 +62,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "dashboard.middleware.TokenAuthMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -113,3 +119,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_HTTPONLY = True
+
+ACCESS_KEY_HASH = resolve_access_key_hash(SK)
+CONTROL_HMAC_KEY = resolve_control_key(SK)
+CORS_ALLOWED_ORIGINS = resolve_cors_origins(SK)
+SESSION_TTL_DAYS = 30
+TRUST_PROXY_HEADERS = os.environ.get("TRUST_PROXY_HEADERS", "0") == "1"

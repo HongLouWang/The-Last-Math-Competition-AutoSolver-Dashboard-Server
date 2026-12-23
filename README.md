@@ -23,6 +23,17 @@ cp SK/sk.json.example SK/sk.json
 DJANGO_DEBUG=1 .venv/bin/uvicorn config.asgi:application --host 127.0.0.1 --port 8011 --reload
 ```
 
+## Standalone Docker Deployment
+
+This repository can be cloned and deployed independently of the parent AutoResolver repository:
+
+```bash
+cp SK/sk.json.example SK/sk.json
+# Edit SK/sk.json with a real Django_Secret_Key (and optional pg_url / redis_url)
+docker compose up -d --build
+curl -fsS http://127.0.0.1:8011/healthz
+```
+
 ## Host Docker + Apache Deployment
 
 1. Prepare `SK/sk.json` on the host with permissions readable by UID `1000` (`chmod 0750 SK && chmod 0640 SK/sk.json && chown root:1000 SK SK/sk.json`).

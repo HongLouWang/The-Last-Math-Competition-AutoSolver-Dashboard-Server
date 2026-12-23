@@ -1,0 +1,31 @@
+services:
+  dashboard:
+    build:
+      context: /The-Last-Math-Competition-AutoResolver/The-Last-Math-Competition-AutoResolver-Dashboard-Server
+      dockerfile: Dockerfile
+    image: tlmc-dashboard-server:py312-local
+    container_name: The-Last-Math-Competition-AutoResolver-Dashboard-Server
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    pids_limit: 256
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DJANGO_SETTINGS_MODULE: config.settings
+      DJANGO_DEBUG: "0"
+      DJANGO_HOST: 127.0.0.1
+      DJANGO_PORT: "8011"
+      DJANGO_WORKERS: "2"
+      DJANGO_SK_FILE: /run/secrets/sk.json
+      DJANGO_DB_PATH: /app/var/db.sqlite3
+      DJANGO_STATIC_ROOT: /var/www/tlmc-dashboard-static
+    volumes:
+      - /The-Last-Math-Competition-AutoResolver/The-Last-Math-Competition-AutoResolver-Dashboard-Server/SK/sk.json:/run/secrets/sk.json:ro
+      - /opt/the-last-math-competition-autoresolver-dashboard-server/var:/app/var
+      - /var/www/tlmc-dashboard-static:/var/www/tlmc-dashboard-static
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"

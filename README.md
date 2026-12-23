@@ -1,0 +1,42 @@
+# TLMC AutoResolver Dashboard Server
+
+Django + Uvicorn (ASGI) dashboard service for **The Last Math Competition AutoResolver**.
+
+## Security & Secrets (`SK/sk.json`)
+
+All sensitive settings are loaded from `SK/sk.json` (git-ignored; never committed). Copy `SK/sk.json.example` to `SK/sk.json` and fill in real values:
+
+- `Django_Secret_Key`: cryptographically random Django signing key (env override: `DJANGO_SECRET_KEY`).
+- `allowed_hosts`: list of accepted `Host` headers, such as your `<YOUR_SERVER_HOST>` or domain (env override: `DJANGO_ALLOWED_HOSTS`). `127.0.0.1` and `localhost` are always retained.
+- `csrf_trusted_origins`: list of trusted origins when accessing admin/POST endpoints, e.g. `http://<YOUR_SERVER_HOST>:8089` (env override: `DJANGO_CSRF_TRUSTED_ORIGINS`).
+- `pg_url` / `redis_url`: read-only probe targets for the TLMC PostgreSQL (`tlmc` schema) and Redis instances (env overrides: `TLMC_PG_URL`, `TLMC_REDIS_URL`).
+
+## Local Development
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp SK/sk.json.example SK/sk.json
+# Edit SK/sk.json with a real Django_Secret_Key (or run with DJANGO_DEBUG=1)
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py test
+DJANGO_DEBUG=1 .venv/bin/uvicorn config.asgi:application --host 127.0.0.1 --port 8011 --reload
+```
+
+## Host Docker + Apache Deployment
+
+1. Prepare `SK/sk.json` on the host with permissions readable by UID `1000` (`chmod 0750 SK && chmod 0640 SK/sk.json && chown root:1000 SK SK/sk.json`).
+2. Prepare host runtime directories:
+   ```bash
+   mkdir -p /opt/the-last-math-competition-autoresolver-dashboard-server/var /var/www/tlmc-dashboard-static
+   chown -R 1000:1000 /opt/the-last-math-competition-autoresolver-dashboard-server/var
+   chown -R 1000:www-data /var/www/tlmc-dashboard-static
+   chmod 0755 /var/www/tlmc-dashboard-static
+   cp deploy/docker/compose.host.yaml /opt/the-last-math-competition-autoresolver-dashboard-server/docker-compose.yml
+   ```
+3. Build and start the container (Uvicorn binds to `127.0.0.1:8011` only):
+   ```bash
+   cd /opt/the-last-math-competition-autoresolver-dashboard-server
+   docker compose up -d --build
+   ```
+4. Enable the Apache reverse proxy on dedicated port `8089` using `deploy/apache/tlmc-dashboard.conf.example` and allow `8089/tcp` in UFW.

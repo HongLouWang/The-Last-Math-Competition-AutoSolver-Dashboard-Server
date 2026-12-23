@@ -126,3 +126,34 @@ def resolve_service_url(sk: dict[str, Any], direct_key: str, section_key: str) -
                 return candidate.strip()
 
     return ""
+
+
+def resolve_access_key_hash(sk: dict[str, Any]) -> str:
+    """Resolve the scrypt access-key hash from env or SK/sk.json."""
+    raw = os.environ.get("DASHBOARD_ACCESS_KEY_HASH") or sk.get("access_key_hash") or ""
+    val = raw.strip() if isinstance(raw, str) else ""
+    return "" if is_placeholder(val) else val
+
+
+def resolve_control_key(sk: dict[str, Any]) -> bytes:
+    """Resolve the 32+ byte hex HMAC key for the Redis control channel."""
+    raw = os.environ.get("TLMC_CONTROL_HMAC_KEY") or sk.get("control_hmac_key") or ""
+    val = raw.strip() if isinstance(raw, str) else ""
+    if is_placeholder(val):
+        return b""
+    try:
+        key = bytes.fromhex(val)
+    except ValueError:
+        return b""
+    return key if len(key) >= 32 else b""
+
+
+def resolve_cors_origins(sk: dict[str, Any]) -> list[str]:
+    """Resolve CORS_ALLOWED_ORIGINS from env or SK/sk.json."""
+    env_raw = os.environ.get("DJANGO_CORS_ALLOWED_ORIGINS", "").strip()
+    configured = _parse_list_setting(env_raw) if env_raw else _parse_list_setting(sk.get("cors_allowed_origins"))
+    origins: list[str] = []
+    for origin in configured:
+        if origin != "*" and origin not in origins:
+            origins.append(origin)
+    return origins

@@ -125,3 +125,8 @@ class DashboardViewsTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "TLMC AutoResolver Dashboard Server")
         self.assertContains(response, "/healthz")
+        self.assertNotContains(response, "/admin/")
+
+    def test_admin_endpoint_is_disabled(self) -> None:
+        response = self.client.get("/admin/")
+        self.assertEqual(response.status_code, 404)

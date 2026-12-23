@@ -8,7 +8,7 @@ All sensitive settings are loaded from `SK/sk.json` (git-ignored; never committe
 
 - `Django_Secret_Key`: cryptographically random Django signing key (env override: `DJANGO_SECRET_KEY`).
 - `allowed_hosts`: list of accepted `Host` headers, such as your `<YOUR_SERVER_HOST>` or domain (env override: `DJANGO_ALLOWED_HOSTS`). `127.0.0.1` and `localhost` are always retained.
-- `csrf_trusted_origins`: list of trusted origins when accessing admin/POST endpoints, e.g. `http://<YOUR_SERVER_HOST>:8089` (env override: `DJANGO_CSRF_TRUSTED_ORIGINS`).
+- `csrf_trusted_origins`: list of trusted origins when accessing POST endpoints, e.g. `http://<YOUR_SERVER_HOST>:8089` (env override: `DJANGO_CSRF_TRUSTED_ORIGINS`).
 - `pg_url` / `redis_url`: read-only probe targets for the TLMC PostgreSQL (`tlmc` schema) and Redis instances (env overrides: `TLMC_PG_URL`, `TLMC_REDIS_URL`).
 
 ## Local Development

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from dashboard import facade, views, views_auth
+from dashboard import facade, views, views_audit, views_auth
 
 app_name = "dashboard"
 
@@ -14,5 +14,9 @@ urlpatterns = [
     path("api/auth/login", views_auth.login, name="auth-login"),
     path("api/auth/logout", views_auth.logout, name="auth-logout"),
     path("api/auth/me", views_auth.me, name="auth-me"),
+    path("api/auth/sessions", views_auth.sessions_list, name="auth-sessions"),
+    path("api/auth/sessions/<int:session_id>/revoke", views_auth.session_revoke, name="auth-session-revoke"),
+    path("api/auth/sessions/revoke-others", views_auth.sessions_revoke_others, name="auth-sessions-revoke-others"),
+    path("api/v1/audit-logs", views_audit.audit_logs_list, name="audit-logs"),
     path("api/v1/<path:path>", facade.handle, name="api-v1"),
 ]

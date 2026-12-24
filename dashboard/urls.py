@@ -18,5 +18,6 @@ urlpatterns = [
     path("api/auth/sessions/<int:session_id>/revoke", views_auth.session_revoke, name="auth-session-revoke"),
     path("api/auth/sessions/revoke-others", views_auth.sessions_revoke_others, name="auth-sessions-revoke-others"),
     path("api/v1/audit-logs", views_audit.audit_logs_list, name="audit-logs"),
+    path("api/v1/tasks/<uuid:task_id>/artifacts/pdf", facade.handle_task_artifact_pdf, name="api-v1-artifact-pdf"),
     path("api/v1/<path:path>", facade.handle, name="api-v1"),
 ]

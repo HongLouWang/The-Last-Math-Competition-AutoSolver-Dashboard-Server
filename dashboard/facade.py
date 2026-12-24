@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from typing import Any
 
 import redis
 from django.conf import settings
-from django.http import HttpRequest, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from dashboard.control_client import ControlCallError, ControlClient
@@ -18,6 +19,9 @@ from dashboard.models import AuditLog
 MAX_BODY_BYTES = 1024 * 1024
 READ_TIMEOUT_S = 10.0
 WRITE_TIMEOUT_S = 30.0
+_PDF_CHUNK_BYTES = 524_288
+_PDF_MAX_CHUNKS = 40
+_PDF_MAX_BYTES = 20 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -49,10 +53,29 @@ ROUTES: tuple[_Route, ...] = (
     _Route("POST", re.compile(r"^problems/(?P<id>\d{11})/rework/unlock$"), "rework.unlock", "write", {"id": "problem_id"}),
     _Route("PUT", re.compile(r"^problems/(?P<id>\d{11})/rework/limit$"), "rework.set_limit", "write", {"id": "problem_id"}),
     _Route("POST", re.compile(r"^submissions/(?P<id>[0-9a-fA-F-]{36})/approve$"), "submissions.approve", "write", {"id": "task_id"}),
+    _Route("GET", re.compile(r"^system/health$"), "system.health", "read", {}),
+    _Route("GET", re.compile(r"^sync-runs$"), "sync_runs.list", "read", {}),
+    _Route("GET", re.compile(r"^accounts$"), "accounts.list", "read", {}),
+    _Route("GET", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "accounts.get", "read", {"name": "name"}),
+    _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/enable$"), "accounts.enable", "write", {"name": "name"}),
+    _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/disable$"), "accounts.disable", "write", {"name": "name"}),
+    _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/refresh$"), "accounts.refresh", "write", {"name": "name"}),
+    _Route("PUT", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/limits$"), "accounts.set_limits", "write", {"name": "name"}),
+    _Route("DELETE", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "accounts.remove", "write", {"name": "name"}),
+    _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/resume$"), "tasks.resume", "write", {"id": "task_id"}),
+    _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/rebind-account$"), "tasks.rebind_account", "write", {"id": "task_id"}),
+    _Route("GET", re.compile(r"^problems/(?P<id>\d{11})/unprovable-report$"), "problems.unprovable_report", "read", {"id": "id"}),
+    _Route("GET", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/artifacts$"), "artifacts.list", "read", {"id": "task_id"}),
+    _Route("GET", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/artifacts/text$"), "artifacts.read_text", "read", {"id": "task_id"}),
+    _Route("GET", re.compile(r"^ctx/runs$"), "ctx.runs", "read", {}),
+    _Route("GET", re.compile(r"^ctx/runs/(?P<id>\d+)/steps$"), "ctx.steps", "read", {"id": "run_id"}),
+    _Route("GET", re.compile(r"^ctx/search$"), "ctx.search", "read", {}),
 )
 
-_INT_QUERY_KEYS = frozenset({"limit", "offset", "after_id"})
+_INT_QUERY_KEYS = frozenset({"limit", "offset", "after_id", "snapshots_limit", "run_id", "chunk_bytes"})
 _FLOAT_QUERY_KEYS = frozenset({"min_triage", "max_triage"})
+_BOOL_QUERY_KEYS = frozenset({"has_rejection"})
+_INT_PARAM_KEYS = frozenset({("prs.get", "id"), ("ctx.steps", "run_id")})
 
 _cached_client: tuple[str, bytes, ControlClient] | None = None
 
@@ -75,6 +98,15 @@ def get_control_client() -> ControlClient | None:
     return client
 
 
+def _parse_bool(raw: str) -> bool:
+    low = raw.lower()
+    if low in ("true", "1"):
+        return True
+    if low in ("false", "0"):
+        return False
+    raise ValueError(f"invalid boolean value: {raw!r}")
+
+
 def _coerce_query(query_dict) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in query_dict.items():
@@ -84,9 +116,17 @@ def _coerce_query(query_dict) -> dict[str, Any]:
             out[k] = int(v)
         elif k in _FLOAT_QUERY_KEYS:
             out[k] = float(v)
+        elif k in _BOOL_QUERY_KEYS:
+            out[k] = _parse_bool(v)
         else:
             out[k] = v
     return out
+
+
+def _actor_for(request: HttpRequest) -> tuple[Any, str]:
+    sess = getattr(request, "dashboard_session", None)
+    actor = f"session-{sess.pk}" if sess is not None else "anonymous"
+    return sess, actor
 
 
 def _audit_detail(action: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -143,7 +183,7 @@ def handle(request: HttpRequest, path: str) -> JsonResponse:
 
     for grp, target_key in matched_route.param_map.items():
         val: Any = matched_groups[grp]
-        if matched_route.action == "prs.get" and target_key == "id":
+        if (matched_route.action, target_key) in _INT_PARAM_KEYS:
             val = int(val)
         body[target_key] = val
 
@@ -151,8 +191,7 @@ def handle(request: HttpRequest, path: str) -> JsonResponse:
     if client is None:
         return JsonResponse({"error": "control_not_configured", "detail": "control channel not configured"}, status=503)
 
-    sess = getattr(request, "dashboard_session", None)
-    actor = f"session-{sess.pk}" if sess is not None else "anonymous"
+    sess, actor = _actor_for(request)
     timeout_s = READ_TIMEOUT_S if matched_route.kind == "read" else WRITE_TIMEOUT_S
 
     try:
@@ -171,4 +210,72 @@ def handle(request: HttpRequest, path: str) -> JsonResponse:
             status=status,
             detail=_audit_detail(matched_route.action, body),
         )
+    return resp
+
+
+@csrf_exempt
+def handle_task_artifact_pdf(request: HttpRequest, task_id: Any) -> HttpResponse:
+    """Assemble chunked report.pdf bytes from AutoResolver into an application/pdf response."""
+    if request.method != "GET":
+        return JsonResponse({"error": "method_not_allowed", "detail": "method not allowed"}, status=405)
+
+    client = get_control_client()
+    if client is None:
+        return JsonResponse({"error": "control_not_configured", "detail": "control channel not configured"}, status=503)
+
+    _, actor = _actor_for(request)
+    source = request.GET.get("source") or "workspace"
+    tid = str(task_id)
+
+    buf = bytearray()
+    offset = 0
+    eof = False
+    for _ in range(_PDF_MAX_CHUNKS):
+        try:
+            chunk = client.call(
+                "artifacts.read_pdf_chunk",
+                {
+                    "task_id": tid,
+                    "source": source,
+                    "offset": offset,
+                    "chunk_bytes": _PDF_CHUNK_BYTES,
+                },
+                actor=actor,
+                timeout_s=READ_TIMEOUT_S,
+            )
+        except ControlCallError as exc:
+            return JsonResponse({"error": exc.code, "detail": exc.detail}, status=exc.status)
+
+        if not isinstance(chunk, dict) or "b64" not in chunk:
+            return JsonResponse({"error": "bad_reply", "detail": "malformed pdf chunk"}, status=502)
+
+        try:
+            raw = base64.b64decode(chunk["b64"], validate=True)
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "bad_reply", "detail": "invalid pdf chunk base64"}, status=502)
+
+        if len(buf) + len(raw) > _PDF_MAX_BYTES:
+            return JsonResponse({"error": "payload_too_large", "detail": "pdf exceeds 20 MiB limit"}, status=502)
+        buf.extend(raw)
+
+        if chunk.get("eof"):
+            eof = True
+            break
+
+        if not raw:
+            return JsonResponse({"error": "bad_reply", "detail": "empty non-eof pdf chunk"}, status=502)
+
+        next_offset = chunk.get("next_offset")
+        if not isinstance(next_offset, int) or isinstance(next_offset, bool) or next_offset <= offset:
+            return JsonResponse({"error": "bad_reply", "detail": "invalid next_offset"}, status=502)
+        offset = next_offset
+
+    if not eof:
+        return JsonResponse({"error": "payload_too_large", "detail": "pdf exceeds max chunk limit"}, status=502)
+    if not buf:
+        return JsonResponse({"error": "bad_reply", "detail": "empty pdf"}, status=502)
+
+    resp = HttpResponse(bytes(buf), content_type="application/pdf")
+    resp["Cache-Control"] = "no-store"
+    resp["Content-Disposition"] = 'inline; filename="report.pdf"'
     return resp

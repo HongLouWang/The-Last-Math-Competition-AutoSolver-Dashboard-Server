@@ -105,7 +105,7 @@ def resolve_csrf_trusted_origins(sk: dict[str, Any]) -> list[str]:
     return origins
 
 
-def resolve_service_url(sk: dict[str, Any], direct_key: str, section_key: str) -> str:
+def resolve_service_url(sk: dict[str, Any], direct_key: str, section_key: str | None = None) -> str:
     """Resolve a PostgreSQL or Redis connection URL from env or SK/sk.json."""
     env_name = f"TLMC_{direct_key.upper()}"
     env_val = os.environ.get(env_name, "").strip()
@@ -116,7 +116,7 @@ def resolve_service_url(sk: dict[str, Any], direct_key: str, section_key: str) -
     if isinstance(direct_val, str) and not is_placeholder(direct_val):
         return direct_val.strip()
 
-    section = sk.get(section_key)
+    section = sk.get(section_key) if section_key else None
     if isinstance(section, dict):
         preferred_key = "docker_url" if in_docker() else "host_url"
         fallback_key = "host_url" if preferred_key == "docker_url" else "docker_url"

@@ -96,8 +96,8 @@ DATABASES = {
 }
 
 # External TLMC AutoSolver backends (read-only monitoring / status probes)
-TLMC_PG_URL = resolve_service_url(SK, "pg_url", "rsi_the_last_math_competition_postgres")
-TLMC_REDIS_URL = resolve_service_url(SK, "redis_url", "personal_assistant_redis")
+TLMC_PG_URL = resolve_service_url(SK, "pg_url", "postgres")
+TLMC_REDIS_URL = resolve_service_url(SK, "redis_url", "redis")
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

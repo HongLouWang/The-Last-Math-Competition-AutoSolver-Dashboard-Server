@@ -41,15 +41,15 @@ curl -fsS http://127.0.0.1:8011/healthz
 1. Prepare `SK/sk.json` on the host with permissions readable by UID `1000` (`chmod 0750 SK && chmod 0640 SK/sk.json && chown root:1000 SK SK/sk.json`).
 2. Prepare host runtime directories:
    ```bash
-   mkdir -p /opt/the-last-math-competition-autosolver-dashboard-server/var /var/www/tlmc-dashboard-static
-   chown -R 1000:1000 /opt/the-last-math-competition-autosolver-dashboard-server/var
+   mkdir -p /opt/tlmc-dashboard-server/var /var/www/tlmc-dashboard-static
+   chown -R 1000:1000 /opt/tlmc-dashboard-server/var
    chown -R 1000:www-data /var/www/tlmc-dashboard-static
    chmod 0755 /var/www/tlmc-dashboard-static
-   cp deploy/docker/compose.host.yaml /opt/the-last-math-competition-autosolver-dashboard-server/docker-compose.yml
+   cp deploy/docker/compose.host.yaml /opt/tlmc-dashboard-server/docker-compose.yml
    ```
 3. Build and start the container (Uvicorn binds to `127.0.0.1:8011` only):
    ```bash
-   cd /opt/the-last-math-competition-autosolver-dashboard-server
+   cd /opt/tlmc-dashboard-server
    docker compose up -d --build
    ```
 4. Enable the Apache reverse proxy on dedicated port `8080` using `deploy/apache/tlmc-dashboard.conf.example` and allow `8080/tcp` in UFW.

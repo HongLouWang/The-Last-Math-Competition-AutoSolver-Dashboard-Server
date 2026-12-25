@@ -65,7 +65,7 @@ class SecretsResolutionTests(SimpleTestCase):
                 resolve_service_url(
                     {"pg_url": "postgresql://tlmc:CHANGE_ME@127.0.0.1:5432/tlmc"},
                     "pg_url",
-                    "rsi_the_last_math_competition_postgres",
+                    "postgres",
                 ),
                 "",
             )
@@ -73,7 +73,7 @@ class SecretsResolutionTests(SimpleTestCase):
                 resolve_service_url(
                     {"pg_url": "postgresql://tlmc:tlmc@127.0.0.1:5432/tlmc"},
                     "pg_url",
-                    "rsi_the_last_math_competition_postgres",
+                    "postgres",
                 ),
                 "postgresql://tlmc:tlmc@127.0.0.1:5432/tlmc",
             )

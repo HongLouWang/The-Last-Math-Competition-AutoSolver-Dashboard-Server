@@ -5,17 +5,22 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy to server after checks pass"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   lint-and-secrets:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-lint-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,6 +44,9 @@ jobs:
 
   tests:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-tests-${{ github.ref }}
+      cancel-in-progress: true
     env:
       DJANGO_DEBUG: "1"
     steps:
@@ -53,14 +61,18 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
-      - name: Check migrations and run Django tests
+      - name: Compile bytecode, check migrations, and run Django tests
         run: |
+          python -m compileall -q -f manage.py config dashboard
           python manage.py makemigrations --check --dry-run
           python manage.py check
           python manage.py test
 
   docker-build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-docker-build-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
 
@@ -94,3 +106,67 @@ jobs:
           done
           echo "Dashboard Server /healthz failed to respond" >&2
           exit 1
+
+  deploy:
+    name: Deploy Dashboard Server
+    runs-on: ubuntu-latest
+    needs: [lint-and-secrets, tests, docker-build]
+    if: >-
+      success() &&
+      vars.AUTO_DEPLOY_ENABLED == 'true' &&
+      (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_dispatch' && inputs.deploy == true)
+      )
+    concurrency:
+      group: deploy-${{ github.repository }}-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Deploy verified Dashboard Server bundle
+        env:
+          DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
+          DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          FORCE_DEPLOY: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          for var in DEPLOY_SSH_HOST DEPLOY_SSH_USER DEPLOY_SSH_KEY DEPLOY_SSH_KNOWN_HOSTS; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Missing required secret: ${var}" >&2
+              exit 1
+            fi
+          done
+          install -m 0700 -d "$RUNNER_TEMP/ssh"
+          KEY_FILE="$RUNNER_TEMP/ssh/id_deploy"
+          KNOWN_HOSTS_FILE="$RUNNER_TEMP/ssh/known_hosts"
+          trap 'rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/repo.bundle"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$KEY_FILE"
+          chmod 0600 "$KEY_FILE"
+          printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$KNOWN_HOSTS_FILE"
+          chmod 0600 "$KNOWN_HOSTS_FILE"
+
+          git branch -f main "${GITHUB_SHA}"
+          git bundle create "$RUNNER_TEMP/repo.bundle" refs/heads/main
+          git bundle verify "$RUNNER_TEMP/repo.bundle"
+
+          REMOTE_CMD="deploy-dashboard-server ${GITHUB_SHA}"
+          if [ "$FORCE_DEPLOY" = "true" ]; then
+            REMOTE_CMD="${REMOTE_CMD} --force"
+          fi
+
+          ssh -i "$KEY_FILE" \
+            -p "${DEPLOY_SSH_PORT:-22}" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$KNOWN_HOSTS_FILE" \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=8 \
+            "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
+            "$REMOTE_CMD" < "$RUNNER_TEMP/repo.bundle"

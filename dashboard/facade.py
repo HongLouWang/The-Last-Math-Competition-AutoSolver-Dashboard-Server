@@ -56,6 +56,31 @@ ROUTES: tuple[_Route, ...] = (
     _Route("GET", re.compile(r"^system/health$"), "system.health", "read", {}),
     _Route("GET", re.compile(r"^sync-runs$"), "sync_runs.list", "read", {}),
     _Route("GET", re.compile(r"^accounts$"), "accounts.list", "read", {}),
+    _Route("POST", re.compile(r"^accounts$"), "accounts.create", "write", {}),
+    _Route("POST", re.compile(r"^accounts/import-ambient$"), "accounts.import_ambient", "write", {}),
+    _Route("POST", re.compile(r"^accounts/refresh-all$"), "accounts.refresh_all", "write", {}),
+    _Route("POST", re.compile(r"^accounts/login/start$"), "accounts.login.start", "write", {}),
+    _Route(
+        "GET",
+        re.compile(r"^accounts/login/(?P<session_id>[A-Za-z0-9_-]{8,64})$"),
+        "accounts.login.status",
+        "read",
+        {"session_id": "session_id"},
+    ),
+    _Route(
+        "POST",
+        re.compile(r"^accounts/login/(?P<session_id>[A-Za-z0-9_-]{8,64})/input$"),
+        "accounts.login.input",
+        "write",
+        {"session_id": "session_id"},
+    ),
+    _Route(
+        "POST",
+        re.compile(r"^accounts/login/(?P<session_id>[A-Za-z0-9_-]{8,64})/cancel$"),
+        "accounts.login.cancel",
+        "write",
+        {"session_id": "session_id"},
+    ),
     _Route("GET", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "accounts.get", "read", {"name": "name"}),
     _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/enable$"), "accounts.enable", "write", {"name": "name"}),
     _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/disable$"), "accounts.disable", "write", {"name": "name"}),
@@ -129,6 +154,22 @@ def _actor_for(request: HttpRequest) -> tuple[Any, str]:
     return sess, actor
 
 
+_REDACTED_BODY_KEYS = frozenset(
+    {"api_key", "zai_api_key", "oauth_token", "token", "text", "code", "password", "secret"}
+)
+
+
+def _scrub_secrets(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {
+            k: ("[REDACTED]" if k.lower() in _REDACTED_BODY_KEYS else _scrub_secrets(v))
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [_scrub_secrets(v) for v in obj]
+    return obj
+
+
 def _audit_detail(action: str, body: dict[str, Any]) -> dict[str, Any]:
     if action == "config.patch":
         patch = body.get("patch") if isinstance(body.get("patch"), dict) else {}
@@ -138,7 +179,7 @@ def _audit_detail(action: str, body: dict[str, Any]) -> dict[str, Any]:
             "confirm": bool(body.get("confirm", False)),
             "reason": str(body.get("reason", ""))[:300],
         }
-    return {"action": action, "body": body}
+    return {"action": action, "body": _scrub_secrets(body)}
 
 
 @csrf_exempt

@@ -303,3 +303,109 @@ class FacadeV2Tests(TestCase):
             r4 = self.client.get(f"/api/v1/tasks/{self.tid}/artifacts/pdf", **self.auth)
         self.assertEqual(r4.status_code, 502)
         self.assertLess(len(too_big.calls), 40)
+
+    def test_account_onboarding_routes_and_audit_secret_redaction(self) -> None:
+        fake = _SeqPdfClient()
+        sid = "sess1234abcd"
+        with patch("dashboard.facade.get_control_client", return_value=fake):
+            self.assertEqual(
+                self.client.post(
+                    "/api/v1/accounts",
+                    data=json.dumps(
+                        {
+                            "name": "codex-1",
+                            "provider": "codex",
+                            "api_key": "sk-super-secret",
+                            "oauth_token": "oauth-secret",
+                        }
+                    ),
+                    content_type="application/json",
+                    **self.auth,
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.post(
+                    "/api/v1/accounts/import-ambient",
+                    data=json.dumps({"prefix": "ambient", "overwrite": True}),
+                    content_type="application/json",
+                    **self.auth,
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.post(
+                    "/api/v1/accounts/refresh-all",
+                    data="{}",
+                    content_type="application/json",
+                    **self.auth,
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.post(
+                    "/api/v1/accounts/login/start",
+                    data=json.dumps({"name": "z-1", "provider": "zcode", "zai_api_key": "zai-secret-1"}),
+                    content_type="application/json",
+                    **self.auth,
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.get(f"/api/v1/accounts/login/{sid}", **self.auth).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.post(
+                    f"/api/v1/accounts/login/{sid}/input",
+                    data=json.dumps({"text": "auth-code-secret"}),
+                    content_type="application/json",
+                    **self.auth,
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.post(
+                    f"/api/v1/accounts/login/{sid}/cancel",
+                    data="{}",
+                    content_type="application/json",
+                    **self.auth,
+                ).status_code,
+                200,
+            )
+
+        self.assertEqual(
+            [(a, b) for a, b, _, _ in fake.calls],
+            [
+                (
+                    "accounts.create",
+                    {
+                        "name": "codex-1",
+                        "provider": "codex",
+                        "api_key": "sk-super-secret",
+                        "oauth_token": "oauth-secret",
+                    },
+                ),
+                ("accounts.import_ambient", {"prefix": "ambient", "overwrite": True}),
+                ("accounts.refresh_all", {}),
+                ("accounts.login.start", {"name": "z-1", "provider": "zcode", "zai_api_key": "zai-secret-1"}),
+                ("accounts.login.status", {"session_id": sid}),
+                ("accounts.login.input", {"session_id": sid, "text": "auth-code-secret"}),
+                ("accounts.login.cancel", {"session_id": sid}),
+            ],
+        )
+
+        # Ensure secrets are redacted in AuditLog
+        create_log = AuditLog.objects.filter(path="/api/v1/accounts", method="POST").get()
+        self.assertEqual(create_log.detail["body"]["api_key"], "[REDACTED]")
+        self.assertEqual(create_log.detail["body"]["oauth_token"], "[REDACTED]")
+
+        start_log = AuditLog.objects.filter(path="/api/v1/accounts/login/start", method="POST").get()
+        self.assertEqual(start_log.detail["body"]["zai_api_key"], "[REDACTED]")
+
+        input_log = AuditLog.objects.filter(path=f"/api/v1/accounts/login/{sid}/input", method="POST").get()
+        self.assertEqual(input_log.detail["body"]["text"], "[REDACTED]")
+
+        all_audit = json.dumps(list(AuditLog.objects.values_list("detail", flat=True)))
+        for secret in ("sk-super-secret", "oauth-secret", "zai-secret-1", "auth-code-secret"):
+            self.assertNotIn(secret, all_audit)

@@ -409,3 +409,52 @@ class FacadeV2Tests(TestCase):
         all_audit = json.dumps(list(AuditLog.objects.values_list("detail", flat=True)))
         for secret in ("sk-super-secret", "oauth-secret", "zai-secret-1", "auth-code-secret"):
             self.assertNotIn(secret, all_audit)
+
+    def test_decoupled_open_provider_account_and_agent_profiles_audit(self) -> None:
+        fake = _SeqPdfClient()
+        with patch("dashboard.facade.get_control_client", return_value=fake):
+            r1 = self.client.post(
+                "/api/v1/accounts",
+                data=json.dumps(
+                    {
+                        "name": "ds-prod",
+                        "provider": "openai_compat",
+                        "api_key": "sk-deepseek-secret-999",
+                        "base_url": "https://api.deepseek.com/v1",
+                        "wire_api": "chat_completions",
+                        "models": ["deepseek-reasoner"],
+                    }
+                ),
+                content_type="application/json",
+                **self.auth,
+            )
+            r2 = self.client.put(
+                "/api/v1/config",
+                data=json.dumps(
+                    {
+                        "patch": {
+                            "agent_profiles.zcode-ds": {
+                                "coding_agent": "zcode",
+                                "account_provider": "openai_compat",
+                                "model": "deepseek-reasoner",
+                                "thinking_effort": "max",
+                            },
+                            "prover.profile": "zcode-ds",
+                        }
+                    }
+                ),
+                content_type="application/json",
+                **self.auth,
+            )
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(r2.status_code, 200)
+
+        acct_log = AuditLog.objects.filter(path="/api/v1/accounts", method="POST").order_by("-id").first()
+        self.assertIsNotNone(acct_log)
+        self.assertEqual(acct_log.detail["body"]["api_key"], "[REDACTED]")
+        self.assertEqual(acct_log.detail["body"]["base_url"], "https://api.deepseek.com/v1")
+        self.assertEqual(acct_log.detail["body"]["models"], ["deepseek-reasoner"])
+
+        cfg_log = AuditLog.objects.filter(path="/api/v1/config", method="PUT").order_by("-id").first()
+        self.assertIsNotNone(cfg_log)
+        self.assertEqual(cfg_log.detail["keys"], ["agent_profiles.zcode-ds", "prover.profile"])

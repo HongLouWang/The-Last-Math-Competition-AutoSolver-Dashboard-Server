@@ -1,7 +1,7 @@
 # Apache dedicated-port virtual host for TLMC AutoResolver Dashboard Server
 #
 # Topology:
-#   Host Apache :8089
+#   Host Apache :8080
 #     +- /static/ -> /var/www/tlmc-dashboard-static/ (populated by container collectstatic)
 #     +- /        -> http://127.0.0.1:8011/ (Uvicorn ASGI inside host-networked Docker container)
 #
@@ -10,11 +10,11 @@
 #   a2enmod proxy proxy_http alias
 #   a2ensite tlmc-dashboard
 #   apache2ctl configtest && systemctl reload apache2
-#   ufw allow 8089/tcp comment 'TLMC AutoResolver Dashboard HTTP'
+#   ufw allow 8080/tcp comment 'TLMC AutoResolver Dashboard HTTP'
 
-Listen 8089
+Listen 8080
 
-<VirtualHost *:8089>
+<VirtualHost *:8080>
     ProxyPreserveHost On
     ProxyTimeout 120
 

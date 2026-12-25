@@ -82,3 +82,5 @@ deploy/apache/*.local.conf
 .v2c/
 .video_agent/
 .playwright-cli/
+
+/net-commander

@@ -88,7 +88,7 @@ class DashboardViewsTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["status"], "ok")
-        self.assertEqual(payload["service"], "tlmc-autoresolver-dashboard-server")
+        self.assertEqual(payload["service"], "tlmc-autosolver-dashboard-server")
         self.assertFalse(payload["postgres"]["configured"])
         self.assertFalse(payload["redis"]["configured"])
 
@@ -123,7 +123,7 @@ class DashboardViewsTests(SimpleTestCase):
     def test_index_renders_status_page(self) -> None:
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "TLMC AutoResolver Dashboard Server")
+        self.assertContains(response, "TLMC AutoSolver Dashboard Server")
         self.assertContains(response, "/healthz")
         self.assertNotContains(response, "/admin/")
 

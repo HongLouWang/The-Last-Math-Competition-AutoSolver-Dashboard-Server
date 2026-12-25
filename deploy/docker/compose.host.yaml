@@ -1,10 +1,10 @@
 services:
   dashboard:
     build:
-      context: /The-Last-Math-Competition-AutoResolver/The-Last-Math-Competition-AutoResolver-Dashboard-Server
+      context: /The-Last-Math-Competition-AutoSolver/The-Last-Math-Competition-AutoSolver-Dashboard-Server
       dockerfile: Dockerfile
     image: tlmc-dashboard-server:py312-local
-    container_name: The-Last-Math-Competition-AutoResolver-Dashboard-Server
+    container_name: The-Last-Math-Competition-AutoSolver-Dashboard-Server
     network_mode: host
     restart: unless-stopped
     init: true
@@ -20,8 +20,8 @@ services:
       DJANGO_DB_PATH: /app/var/db.sqlite3
       DJANGO_STATIC_ROOT: /var/www/tlmc-dashboard-static
     volumes:
-      - /The-Last-Math-Competition-AutoResolver/The-Last-Math-Competition-AutoResolver-Dashboard-Server/SK/sk.json:/run/secrets/sk.json:ro
-      - /opt/the-last-math-competition-autoresolver-dashboard-server/var:/app/var
+      - /The-Last-Math-Competition-AutoSolver/The-Last-Math-Competition-AutoSolver-Dashboard-Server/SK/sk.json:/run/secrets/sk.json:ro
+      - /opt/the-last-math-competition-autosolver-dashboard-server/var:/app/var
       - /var/www/tlmc-dashboard-static:/var/www/tlmc-dashboard-static
     stop_grace_period: 15s
     logging:

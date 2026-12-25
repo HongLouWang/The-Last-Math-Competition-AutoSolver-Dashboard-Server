@@ -1,4 +1,4 @@
-"""Signed Redis Streams RPC client matching AutoResolver design §10."""
+"""Signed Redis Streams RPC client matching AutoSolver design §10."""
 
 from __future__ import annotations
 

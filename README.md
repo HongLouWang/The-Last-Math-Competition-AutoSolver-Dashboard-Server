@@ -1,6 +1,6 @@
-# TLMC AutoResolver Dashboard Server
+# TLMC AutoSolver Dashboard Server
 
-Django + Uvicorn (ASGI) dashboard service for **The Last Math Competition AutoResolver**.
+Django + Uvicorn (ASGI) dashboard service for **The Last Math Competition AutoSolver**.
 
 ## Security & Secrets (`SK/sk.json`)
 
@@ -25,7 +25,7 @@ DJANGO_DEBUG=1 .venv/bin/uvicorn config.asgi:application --host 127.0.0.1 --port
 
 ## Standalone Docker Deployment
 
-This repository can be cloned and deployed independently of the parent AutoResolver repository:
+This repository can be cloned and deployed independently of the parent AutoSolver repository:
 
 ```bash
 cp SK/sk.json.example SK/sk.json
@@ -39,15 +39,15 @@ curl -fsS http://127.0.0.1:8011/healthz
 1. Prepare `SK/sk.json` on the host with permissions readable by UID `1000` (`chmod 0750 SK && chmod 0640 SK/sk.json && chown root:1000 SK SK/sk.json`).
 2. Prepare host runtime directories:
    ```bash
-   mkdir -p /opt/the-last-math-competition-autoresolver-dashboard-server/var /var/www/tlmc-dashboard-static
-   chown -R 1000:1000 /opt/the-last-math-competition-autoresolver-dashboard-server/var
+   mkdir -p /opt/the-last-math-competition-autosolver-dashboard-server/var /var/www/tlmc-dashboard-static
+   chown -R 1000:1000 /opt/the-last-math-competition-autosolver-dashboard-server/var
    chown -R 1000:www-data /var/www/tlmc-dashboard-static
    chmod 0755 /var/www/tlmc-dashboard-static
-   cp deploy/docker/compose.host.yaml /opt/the-last-math-competition-autoresolver-dashboard-server/docker-compose.yml
+   cp deploy/docker/compose.host.yaml /opt/the-last-math-competition-autosolver-dashboard-server/docker-compose.yml
    ```
 3. Build and start the container (Uvicorn binds to `127.0.0.1:8011` only):
    ```bash
-   cd /opt/the-last-math-competition-autoresolver-dashboard-server
+   cd /opt/the-last-math-competition-autosolver-dashboard-server
    docker compose up -d --build
    ```
 4. Enable the Apache reverse proxy on dedicated port `8080` using `deploy/apache/tlmc-dashboard.conf.example` and allow `8080/tcp` in UFW.
@@ -63,9 +63,9 @@ curl -fsS http://127.0.0.1:8011/healthz
    token (rate-limited to 5 failed attempts/minute/IP).
 2. Configure `SK/sk.json` (or env overrides):
    - `access_key_hash` (`DASHBOARD_ACCESS_KEY_HASH`): written by `set_access_key`.
-   - `control_hmac_key` (`TLMC_CONTROL_HMAC_KEY`): 64-hex shared key matching AutoResolver's `SK/sk.json`.
+   - `control_hmac_key` (`TLMC_CONTROL_HMAC_KEY`): 64-hex shared key matching AutoSolver's `SK/sk.json`.
    - `cors_allowed_origins` (`DJANGO_CORS_ALLOWED_ORIGINS`): explicit frontend origin list (never `*`).
    - `redis_url` (`TLMC_REDIS_URL`): recommended to use a dedicated Redis ACL user restricted to `~tlmc:ctl:*`
      (`-@all +xadd +blpop +ping`).
 3. All `/api/v1/*` requests are mapped through an allow-list in `dashboard/facade.py` to signed Redis RPC actions handled
-   by `tlmc run control`. No resolver HTTP server or direct PostgreSQL write access is required.
+   by `tlmc run control`. No solver HTTP server or direct PostgreSQL write access is required.

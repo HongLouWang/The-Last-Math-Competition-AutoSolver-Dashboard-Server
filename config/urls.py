@@ -1,4 +1,4 @@
-"""Root URL configuration for TLMC AutoResolver Dashboard Server."""
+"""Root URL configuration for TLMC AutoSolver Dashboard Server."""
 
 from __future__ import annotations
 

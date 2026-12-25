@@ -215,7 +215,7 @@ def handle(request: HttpRequest, path: str) -> JsonResponse:
 
 @csrf_exempt
 def handle_task_artifact_pdf(request: HttpRequest, task_id: Any) -> HttpResponse:
-    """Assemble chunked report.pdf bytes from AutoResolver into an application/pdf response."""
+    """Assemble chunked report.pdf bytes from AutoSolver into an application/pdf response."""
     if request.method != "GET":
         return JsonResponse({"error": "method_not_allowed", "detail": "method not allowed"}, status=405)
 

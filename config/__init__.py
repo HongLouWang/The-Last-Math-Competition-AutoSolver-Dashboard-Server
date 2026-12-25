@@ -1,1 +1,1 @@
-"""Configuration package for TLMC AutoResolver Dashboard Server."""
+"""Configuration package for TLMC AutoSolver Dashboard Server."""

@@ -1,4 +1,4 @@
-"""Django settings for TLMC AutoResolver Dashboard Server.
+"""Django settings for TLMC AutoSolver Dashboard Server.
 
 All sensitive values (Django_Secret_Key, allowed_hosts, csrf_trusted_origins,
 pg_url, redis_url) are loaded from SK/sk.json (git-ignored) or environment
@@ -95,7 +95,7 @@ DATABASES = {
     }
 }
 
-# External TLMC AutoResolver backends (read-only monitoring / status probes)
+# External TLMC AutoSolver backends (read-only monitoring / status probes)
 TLMC_PG_URL = resolve_service_url(SK, "pg_url", "rsi_the_last_math_competition_postgres")
 TLMC_REDIS_URL = resolve_service_url(SK, "redis_url", "personal_assistant_redis")
 

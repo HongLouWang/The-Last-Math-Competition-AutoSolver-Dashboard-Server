@@ -23,7 +23,7 @@ def _decode(raw: dict) -> dict[str, str]:
 
 
 class ControlClientTests(SimpleTestCase):
-    def test_shared_vectors_match_resolver(self) -> None:
+    def test_shared_vectors_match_solver(self) -> None:
         vec_path = pathlib.Path(__file__).parent / "fixtures" / "control_vectors.json"
         vec = json.loads(vec_path.read_text(encoding="utf-8"))
         key = bytes.fromhex(vec["key_hex"])

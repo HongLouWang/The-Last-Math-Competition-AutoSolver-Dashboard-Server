@@ -1,4 +1,4 @@
-"""Views for TLMC AutoResolver Dashboard Server."""
+"""Views for TLMC AutoSolver Dashboard Server."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from django.shortcuts import render
 
 from dashboard.backends import probe_postgres, probe_redis
 
-SERVICE_NAME = "tlmc-autoresolver-dashboard-server"
+SERVICE_NAME = "tlmc-autosolver-dashboard-server"
 
 
 def _collect_status() -> dict:

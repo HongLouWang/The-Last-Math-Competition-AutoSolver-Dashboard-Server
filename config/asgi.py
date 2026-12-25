@@ -1,4 +1,4 @@
-"""ASGI config for TLMC AutoResolver Dashboard Server."""
+"""ASGI config for TLMC AutoSolver Dashboard Server."""
 
 from __future__ import annotations
 

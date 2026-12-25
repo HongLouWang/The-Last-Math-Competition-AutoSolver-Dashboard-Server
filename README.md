@@ -1,5 +1,7 @@
 # TLMC AutoSolver Dashboard Server
 
+[中文版](./README.zh-CN.md)
+
 Django + Uvicorn (ASGI) dashboard service for **The Last Math Competition AutoSolver**.
 
 ## Security & Secrets (`SK/sk.json`)

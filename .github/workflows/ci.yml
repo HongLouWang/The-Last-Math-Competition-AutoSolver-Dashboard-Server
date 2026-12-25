@@ -5,12 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      deploy:
-        description: "Deploy to server after checks pass"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -19,14 +13,14 @@ jobs:
   lint-and-secrets:
     runs-on: ubuntu-latest
     concurrency:
-      group: ci-lint-${{ github.ref }}
+      group: ci-lint-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -45,14 +39,14 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     concurrency:
-      group: ci-tests-${{ github.ref }}
+      group: ci-tests-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     env:
       DJANGO_DEBUG: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -71,23 +65,23 @@ jobs:
   docker-build:
     runs-on: ubuntu-latest
     concurrency:
-      group: ci-docker-build-${{ github.ref }}
+      group: ci-docker-build-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build Dashboard Server image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile
           load: true
           tags: tlmc-dashboard-server-ci:latest
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'type=gha,mode=max' || '' }}
 
       - name: Smoke-test /healthz
         run: |
@@ -106,67 +100,3 @@ jobs:
           done
           echo "Dashboard Server /healthz failed to respond" >&2
           exit 1
-
-  deploy:
-    name: Deploy Dashboard Server
-    runs-on: ubuntu-latest
-    needs: [lint-and-secrets, tests, docker-build]
-    if: >-
-      success() &&
-      vars.AUTO_DEPLOY_ENABLED == 'true' &&
-      (
-        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-        (github.event_name == 'workflow_dispatch' && inputs.deploy == true)
-      )
-    concurrency:
-      group: deploy-${{ github.repository }}-${{ github.ref }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Deploy verified Dashboard Server bundle
-        env:
-          DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
-          DEPLOY_SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
-          DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
-          FORCE_DEPLOY: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy == true && 'true' || 'false' }}
-        run: |
-          set -euo pipefail
-          for var in DEPLOY_SSH_HOST DEPLOY_SSH_USER DEPLOY_SSH_KEY DEPLOY_SSH_KNOWN_HOSTS; do
-            if [ -z "${!var:-}" ]; then
-              echo "::error::Missing required secret: ${var}" >&2
-              exit 1
-            fi
-          done
-          install -m 0700 -d "$RUNNER_TEMP/ssh"
-          KEY_FILE="$RUNNER_TEMP/ssh/id_deploy"
-          KNOWN_HOSTS_FILE="$RUNNER_TEMP/ssh/known_hosts"
-          trap 'rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/repo.bundle"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$KEY_FILE"
-          chmod 0600 "$KEY_FILE"
-          printf '%s\n' "$DEPLOY_SSH_KNOWN_HOSTS" > "$KNOWN_HOSTS_FILE"
-          chmod 0600 "$KNOWN_HOSTS_FILE"
-
-          git update-ref refs/heads/main "${GITHUB_SHA}"
-          git bundle create "$RUNNER_TEMP/repo.bundle" refs/heads/main
-          git bundle verify "$RUNNER_TEMP/repo.bundle"
-
-          REMOTE_CMD="deploy-dashboard-server ${GITHUB_SHA}"
-          if [ "$FORCE_DEPLOY" = "true" ]; then
-            REMOTE_CMD="${REMOTE_CMD} --force"
-          fi
-
-          ssh -i "$KEY_FILE" \
-            -p "${DEPLOY_SSH_PORT:-22}" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$KNOWN_HOSTS_FILE" \
-            -o ConnectTimeout=15 \
-            -o ServerAliveInterval=15 \
-            -o ServerAliveCountMax=8 \
-            "${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}" \
-            "$REMOTE_CMD" < "$RUNNER_TEMP/repo.bundle"

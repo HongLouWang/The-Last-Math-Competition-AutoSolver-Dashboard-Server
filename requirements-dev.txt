@@ -1,4 +1,4 @@
 -r requirements.txt
-fakeredis>=2.23
+fakeredis>=2.42.0
 pytest>=8
 ruff>=0.8

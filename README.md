@@ -11,7 +11,10 @@ All sensitive settings are loaded from `SK/sk.json` (git-ignored; never committe
 - `Django_Secret_Key`: cryptographically random Django signing key (env override: `DJANGO_SECRET_KEY`).
 - `allowed_hosts`: list of accepted `Host` headers, such as your `<YOUR_SERVER_HOST>` or domain (env override: `DJANGO_ALLOWED_HOSTS`). `127.0.0.1` and `localhost` are always retained.
 - `csrf_trusted_origins`: list of trusted origins when accessing POST endpoints, e.g. `http://<YOUR_SERVER_HOST>:8080` (env override: `DJANGO_CSRF_TRUSTED_ORIGINS`).
-- `pg_url` / `redis_url`: read-only probe targets for the TLMC PostgreSQL (`tlmc` schema) and Redis instances (env overrides: `TLMC_PG_URL`, `TLMC_REDIS_URL`).
+- `pg_url`: optional read-only PostgreSQL (`tlmc` schema) probe target for `/healthz` (env override: `TLMC_PG_URL`).
+- `redis_url`: required Redis connection for `/healthz` and the signed Redis Streams control channel (`tlmc:ctl:*`) backing all `/api/v1/*` endpoints (env override: `TLMC_REDIS_URL`).
+
+Additional runtime environment variables (used in Docker / `entrypoint.sh`): `DJANGO_DEBUG`, `DJANGO_HOST` (default `127.0.0.1`, `0.0.0.0` in Compose), `DJANGO_PORT` (default `8011`), `DJANGO_WORKERS` (default `2`), `DJANGO_SK_FILE`, `DJANGO_DB_PATH`, and `DJANGO_STATIC_ROOT`.
 
 ## Local Development
 
@@ -69,5 +72,4 @@ curl -fsS http://127.0.0.1:8011/healthz
    - `cors_allowed_origins` (`DJANGO_CORS_ALLOWED_ORIGINS`): explicit frontend origin list (never `*`).
    - `redis_url` (`TLMC_REDIS_URL`): recommended to use a dedicated Redis ACL user restricted to `~tlmc:ctl:*`
      (`-@all +xadd +blpop +ping`).
-3. All `/api/v1/*` requests are mapped through an allow-list in `dashboard/facade.py` to signed Redis RPC actions handled
-   by `tlmc run control`. No solver HTTP server or direct PostgreSQL write access is required.
+3. All `/api/v1/*` requests (69 facade routes covering status, problems, tasks, PRs, context search, providers/models & 6-rate pricing, accounts, profiles, role routes, GitHub pool, routing export/import, rework, system health, and slimmed config) are mapped through an allow-list in `dashboard/facade.py` to signed Redis RPC actions handled by `tlmc run control`, with secret body fields (`api_key`, `coding_plan_key`, `monitor_api_key`, `oauth_token`, `token`) automatically redacted before audit logging. No solver HTTP server or direct PostgreSQL write access is required.

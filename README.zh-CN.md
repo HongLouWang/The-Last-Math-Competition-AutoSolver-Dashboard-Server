@@ -11,7 +11,10 @@
 - `Django_Secret_Key`：密码学随机 Django 签名密钥（环境变量覆盖：`DJANGO_SECRET_KEY`）。
 - `allowed_hosts`：允许的 `Host` 请求头列表，例如 `<YOUR_SERVER_HOST>` 或域名（环境变量覆盖：`DJANGO_ALLOWED_HOSTS`）。默认始终保留 `127.0.0.1` 与 `localhost`。
 - `csrf_trusted_origins`：访问 POST 接口时的受信任来源列表，例如 `http://<YOUR_SERVER_HOST>:8080`（环境变量覆盖：`DJANGO_CSRF_TRUSTED_ORIGINS`）。
-- `pg_url` / `redis_url`：指向 TLMC PostgreSQL（`tlmc` schema）与 Redis 实例的只读探测目标（环境变量覆盖：`TLMC_PG_URL`、`TLMC_REDIS_URL`）。
+- `pg_url`：用于 `/healthz` 的可选只读 PostgreSQL（`tlmc` schema）探测目标（环境变量覆盖：`TLMC_PG_URL`）。
+- `redis_url`：用于 `/healthz` 与签名 Redis Streams 控制通道（`tlmc:ctl:*`）的必需 Redis 连接，承载所有 `/api/v1/*` 接口（环境变量覆盖：`TLMC_REDIS_URL`）。
+
+其他运行时环境变量（用于 Docker / `entrypoint.sh`）：`DJANGO_DEBUG`、`DJANGO_HOST`（默认 `127.0.0.1`，Compose 中为 `0.0.0.0`）、`DJANGO_PORT`（默认 `8011`）、`DJANGO_WORKERS`（默认 `2`）、`DJANGO_SK_FILE`、`DJANGO_DB_PATH` 与 `DJANGO_STATIC_ROOT`。
 
 ## 本地开发
 
@@ -66,4 +69,4 @@ curl -fsS http://127.0.0.1:8011/healthz
    - `control_hmac_key`（`TLMC_CONTROL_HMAC_KEY`）：与 AutoSolver 侧 `SK/sk.json` 一致的 64 位十六进制共享密钥。
    - `cors_allowed_origins`（`DJANGO_CORS_ALLOWED_ORIGINS`）：显式前端来源列表（禁止使用 `*`）。
    - `redis_url`（`TLMC_REDIS_URL`）：建议使用仅限 `~tlmc:ctl:*`（`-@all +xadd +blpop +ping`）的专用 Redis ACL 账号。
-3. 所有 `/api/v1/*` 请求均经由 `dashboard/facade.py` 的白名单映射为签名 Redis RPC 动作，由 `tlmc run control` 处理，无需求解器暴露 HTTP 端口或直接写 PostgreSQL。
+3. 所有 `/api/v1/*` 请求（涵盖状态、题目、任务、PR、全文上下文、供应商/模型目录与 6 项单价、推理账号、Agent 预设、角色路由、GitHub 池、路由拓扑导入导出、返工、系统健康与瘦身配置共 69 个 Facade 路由）均经由 `dashboard/facade.py` 白名单映射为签名 Redis RPC 动作，由 `tlmc run control` 处理，且审计落库前自动脱敏 `api_key`、`coding_plan_key`、`monitor_api_key`、`oauth_token`、`token` 等密钥字段；无需求解器暴露 HTTP 端口或直接写 PostgreSQL。

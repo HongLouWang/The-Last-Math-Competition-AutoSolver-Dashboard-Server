@@ -57,6 +57,7 @@ ROUTES: tuple[_Route, ...] = (
     _Route("GET", re.compile(r"^sync-runs$"), "sync_runs.list", "read", {}),
     _Route("GET", re.compile(r"^accounts$"), "accounts.list", "read", {}),
     _Route("POST", re.compile(r"^accounts$"), "accounts.create", "write", {}),
+    _Route("POST", re.compile(r"^accounts/test-connection$"), "accounts.test_connection", "write", {}),
     _Route("POST", re.compile(r"^accounts/import-ambient$"), "accounts.import_ambient", "write", {}),
     _Route("POST", re.compile(r"^accounts/refresh-all$"), "accounts.refresh_all", "write", {}),
     _Route("POST", re.compile(r"^accounts/login/start$"), "accounts.login.start", "write", {}),

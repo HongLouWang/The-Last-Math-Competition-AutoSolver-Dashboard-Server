@@ -101,7 +101,7 @@ ROUTES: tuple[_Route, ...] = (
 
 _INT_QUERY_KEYS = frozenset({"limit", "offset", "after_id", "snapshots_limit", "run_id", "chunk_bytes"})
 _FLOAT_QUERY_KEYS = frozenset({"min_triage", "max_triage"})
-_BOOL_QUERY_KEYS = frozenset({"has_rejection"})
+_BOOL_QUERY_KEYS = frozenset({"has_rejection", "triaged"})
 _INT_PARAM_KEYS = frozenset({("prs.get", "id"), ("ctx.steps", "run_id")})
 
 _cached_client: tuple[str, bytes, ControlClient] | None = None

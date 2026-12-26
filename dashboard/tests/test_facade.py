@@ -44,11 +44,11 @@ class FacadeTests(TestCase):
     def test_read_mapping_and_query_params(self) -> None:
         fake = _FakeClient({"items": [], "total": 0})
         with patch("dashboard.facade.get_control_client", return_value=fake):
-            r = self.client.get("/api/v1/problems?local_status=submitted&min_triage=0.5&limit=20", **self.auth)
+            r = self.client.get("/api/v1/problems?local_status=submitted&triaged=true&min_triage=0.5&limit=20", **self.auth)
         self.assertEqual(r.status_code, 200)
         action, body, actor, timeout_s = fake.calls[0]
         self.assertEqual(action, "problems.list")
-        self.assertEqual(body, {"local_status": "submitted", "min_triage": 0.5, "limit": 20})
+        self.assertEqual(body, {"local_status": "submitted", "triaged": True, "min_triage": 0.5, "limit": 20})
         self.assertEqual(actor, f"session-{self.session.pk}")
         self.assertEqual(timeout_s, 10.0)
         self.assertNotIn(self.raw_token, json.dumps(fake.calls))

@@ -55,6 +55,35 @@ ROUTES: tuple[_Route, ...] = (
     _Route("POST", re.compile(r"^submissions/(?P<id>[0-9a-fA-F-]{36})/approve$"), "submissions.approve", "write", {"id": "task_id"}),
     _Route("GET", re.compile(r"^system/health$"), "system.health", "read", {}),
     _Route("GET", re.compile(r"^sync-runs$"), "sync_runs.list", "read", {}),
+    _Route("GET", re.compile(r"^routing/capabilities$"), "routing.capabilities", "read", {}),
+    _Route("GET", re.compile(r"^routing/revisions$"), "routing.revisions", "read", {}),
+    _Route("POST", re.compile(r"^routing/export$"), "routing.export", "write", {}),
+    _Route("POST", re.compile(r"^routing/import$"), "routing.import", "write", {}),
+    _Route("GET", re.compile(r"^providers$"), "providers.list", "read", {}),
+    _Route("POST", re.compile(r"^providers$"), "providers.create", "write", {}),
+    _Route("PUT", re.compile(r"^providers/(?P<id>[a-z0-9_-]{1,64})$"), "providers.update", "write", {"id": "id"}),
+    _Route("DELETE", re.compile(r"^providers/(?P<id>[a-z0-9_-]{1,64})$"), "providers.delete", "write", {"id": "id"}),
+    _Route(
+        "POST",
+        re.compile(r"^providers/(?P<id>[a-z0-9_-]{1,64})/discover-models$"),
+        "providers.discover_models",
+        "write",
+        {"id": "provider_id"},
+    ),
+    _Route(
+        "PUT",
+        re.compile(r"^providers/(?P<id>[a-z0-9_-]{1,64})/models$"),
+        "providers.upsert_model",
+        "write",
+        {"id": "provider_id"},
+    ),
+    _Route(
+        "DELETE",
+        re.compile(r"^providers/(?P<id>[a-z0-9_-]{1,64})/models$"),
+        "providers.delete_model",
+        "write",
+        {"id": "provider_id"},
+    ),
     _Route("GET", re.compile(r"^accounts$"), "accounts.list", "read", {}),
     _Route("POST", re.compile(r"^accounts$"), "accounts.create", "write", {}),
     _Route("POST", re.compile(r"^accounts/test-connection$"), "accounts.test_connection", "write", {}),
@@ -83,14 +112,39 @@ ROUTES: tuple[_Route, ...] = (
         {"session_id": "session_id"},
     ),
     _Route("GET", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "accounts.get", "read", {"name": "name"}),
+    _Route("PUT", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "accounts.update", "write", {"name": "name"}),
     _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/enable$"), "accounts.enable", "write", {"name": "name"}),
     _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/disable$"), "accounts.disable", "write", {"name": "name"}),
     _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/refresh$"), "accounts.refresh", "write", {"name": "name"}),
-    _Route("PUT", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/limits$"), "accounts.set_limits", "write", {"name": "name"}),
     _Route("DELETE", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "accounts.remove", "write", {"name": "name"}),
-    _Route("POST", re.compile(r"^tasks/sync-policy$"), "tasks.sync_policy", "write", {}),
+    _Route("GET", re.compile(r"^profiles$"), "profiles.list", "read", {}),
+    _Route("POST", re.compile(r"^profiles$"), "profiles.create", "write", {}),
+    _Route("PUT", re.compile(r"^profiles/(?P<name>[A-Za-z0-9._-]{1,64})$"), "profiles.update", "write", {"name": "name"}),
+    _Route("DELETE", re.compile(r"^profiles/(?P<name>[A-Za-z0-9._-]{1,64})$"), "profiles.delete", "write", {"name": "name"}),
+    _Route("GET", re.compile(r"^roles$"), "roles.list", "read", {}),
+    _Route("PUT", re.compile(r"^roles/(?P<role>triage|prover|reviewer|rework)$"), "roles.update", "write", {"role": "role"}),
+    _Route("GET", re.compile(r"^github-accounts$"), "github.list", "read", {}),
+    _Route("POST", re.compile(r"^github-accounts$"), "github.create", "write", {}),
+    _Route("POST", re.compile(r"^github-accounts/test$"), "github.test", "write", {}),
+    _Route("PUT", re.compile(r"^github-accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "github.update", "write", {"name": "name"}),
+    _Route(
+        "POST",
+        re.compile(r"^github-accounts/(?P<name>[A-Za-z0-9._-]{1,64})/enable$"),
+        "github.enable",
+        "write",
+        {"name": "name"},
+    ),
+    _Route(
+        "POST",
+        re.compile(r"^github-accounts/(?P<name>[A-Za-z0-9._-]{1,64})/disable$"),
+        "github.disable",
+        "write",
+        {"name": "name"},
+    ),
+    _Route("DELETE", re.compile(r"^github-accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "github.remove", "write", {"name": "name"}),
     _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/resume$"), "tasks.resume", "write", {"id": "task_id"}),
-    _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/rebind-account$"), "tasks.rebind_account", "write", {"id": "task_id"}),
+    _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/pin$"), "tasks.pin", "write", {"id": "task_id"}),
+    _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/unpin$"), "tasks.unpin", "write", {"id": "task_id"}),
     _Route("GET", re.compile(r"^problems/(?P<id>\d{11})/unprovable-report$"), "problems.unprovable_report", "read", {"id": "id"}),
     _Route("GET", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/artifacts$"), "artifacts.list", "read", {"id": "task_id"}),
     _Route("GET", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/artifacts/text$"), "artifacts.read_text", "read", {"id": "task_id"}),
@@ -157,18 +211,29 @@ def _actor_for(request: HttpRequest) -> tuple[Any, str]:
 
 
 _REDACTED_BODY_KEYS = frozenset(
-    {"api_key", "zai_api_key", "oauth_token", "token", "text", "code", "password", "secret"}
+    {
+        "api_key",
+        "zai_api_key",
+        "coding_plan_key",
+        "monitor_api_key",
+        "oauth_token",
+        "token",
+        "text",
+        "code",
+        "password",
+        "secret",
+    }
 )
 
 
-def _scrub_secrets(obj: Any) -> Any:
+def _sanitize_audit_payload(obj: Any) -> Any:
     if isinstance(obj, dict):
         return {
-            k: ("[REDACTED]" if k.lower() in _REDACTED_BODY_KEYS else _scrub_secrets(v))
+            k: ("[REDACTED]" if isinstance(k, str) and k.lower() in _REDACTED_BODY_KEYS else _sanitize_audit_payload(v))
             for k, v in obj.items()
         }
     if isinstance(obj, list):
-        return [_scrub_secrets(v) for v in obj]
+        return [_sanitize_audit_payload(v) for v in obj]
     return obj
 
 
@@ -181,7 +246,7 @@ def _audit_detail(action: str, body: dict[str, Any]) -> dict[str, Any]:
             "confirm": bool(body.get("confirm", False)),
             "reason": str(body.get("reason", ""))[:300],
         }
-    return {"action": action, "body": _scrub_secrets(body)}
+    return {"action": action, "body": _sanitize_audit_payload(body)}
 
 
 @csrf_exempt
@@ -212,6 +277,11 @@ def handle(request: HttpRequest, path: str) -> JsonResponse:
         except ValueError:
             return JsonResponse({"error": "bad_request", "detail": "invalid query parameter"}, status=400)
     else:
+        if request.method == "DELETE" and request.GET:
+            try:
+                body.update(_coerce_query(request.GET))
+            except ValueError:
+                return JsonResponse({"error": "bad_request", "detail": "invalid query parameter"}, status=400)
         raw = request.body or b""
         if len(raw) > MAX_BODY_BYTES:
             return JsonResponse({"error": "payload_too_large", "detail": "body exceeds 1 MiB"}, status=413)

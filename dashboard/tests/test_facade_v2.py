@@ -104,17 +104,8 @@ class FacadeV2Tests(TestCase):
             )
             self.assertEqual(
                 self.client.put(
-                    "/api/v1/accounts/glm-1/limits",
+                    "/api/v1/accounts/glm-1",
                     data=json.dumps({"priority": 5, "max_concurrent": 3}),
-                    content_type="application/json",
-                    **self.auth,
-                ).status_code,
-                200,
-            )
-            self.assertEqual(
-                self.client.post(
-                    "/api/v1/tasks/sync-policy",
-                    data="{}",
                     content_type="application/json",
                     **self.auth,
                 ).status_code,
@@ -124,15 +115,6 @@ class FacadeV2Tests(TestCase):
                 self.client.post(
                     f"/api/v1/tasks/{self.tid}/resume",
                     data="{}",
-                    content_type="application/json",
-                    **self.auth,
-                ).status_code,
-                200,
-            )
-            self.assertEqual(
-                self.client.post(
-                    f"/api/v1/tasks/{self.tid}/rebind-account",
-                    data=json.dumps({"account": "codex-1"}),
                     content_type="application/json",
                     **self.auth,
                 ).status_code,
@@ -170,10 +152,8 @@ class FacadeV2Tests(TestCase):
                 ("accounts.enable", {"name": "glm-1"}),
                 ("accounts.disable", {"name": "glm-1", "reason": "maintenance"}),
                 ("accounts.refresh", {"name": "glm-1"}),
-                ("accounts.set_limits", {"name": "glm-1", "priority": 5, "max_concurrent": 3}),
-                ("tasks.sync_policy", {}),
+                ("accounts.update", {"name": "glm-1", "priority": 5, "max_concurrent": 3}),
                 ("tasks.resume", {"task_id": self.tid}),
-                ("tasks.rebind_account", {"task_id": self.tid, "account": "codex-1"}),
                 ("problems.unprovable_report", {"id": "00000000001"}),
                 ("artifacts.list", {"task_id": self.tid, "source": "round-1"}),
                 ("artifacts.read_text", {"task_id": self.tid, "path": "submission/lean/Main.lean"}),
@@ -182,11 +162,9 @@ class FacadeV2Tests(TestCase):
                 ("ctx.search", {"q": "Schur", "limit": 30}),
             ],
         )
-        self.assertIsInstance(recorded[15][1]["run_id"], int)
-        self.assertTrue(AuditLog.objects.filter(path="/api/v1/tasks/sync-policy").exists())
+        self.assertIsInstance(recorded[13][1]["run_id"], int)
         self.assertTrue(AuditLog.objects.filter(path=f"/api/v1/tasks/{self.tid}/resume").exists())
-        self.assertTrue(AuditLog.objects.filter(path=f"/api/v1/tasks/{self.tid}/rebind-account").exists())
-        self.assertTrue(AuditLog.objects.filter(path="/api/v1/accounts/glm-1/limits").exists())
+        self.assertTrue(AuditLog.objects.filter(path="/api/v1/accounts/glm-1").exists())
 
     def test_bool_and_int_query_coercion(self) -> None:
         fake = _SeqPdfClient()
@@ -217,7 +195,7 @@ class FacadeV2Tests(TestCase):
             self.assertEqual(self.client.get(f"/api/v1/accounts/{too_long}", **self.auth).status_code, 404)
             self.assertEqual(self.client.get("/api/v1/accounts/bad$name", **self.auth).status_code, 404)
             self.assertEqual(self.client.get("/api/v1/accounts/bad name", **self.auth).status_code, 404)
-            self.assertEqual(self.client.put("/api/v1/accounts/glm-1", **self.auth).status_code, 405)
+            self.assertEqual(self.client.post("/api/v1/accounts/glm-1", **self.auth).status_code, 405)
             self.assertEqual(self.client.get("/api/v1/accounts/glm-1/enable", **self.auth).status_code, 405)
         self.assertEqual(fake.calls, [])
 

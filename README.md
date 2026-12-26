@@ -75,3 +75,7 @@ curl -fsS http://127.0.0.1:8011/healthz
    - `redis_url` (`TLMC_REDIS_URL`): recommended to use a dedicated Redis ACL user restricted to `~tlmc:ctl:*`
      (`-@all +xadd +blpop +ping`).
 3. All `/api/v1/*` requests (69 facade routes covering status, problems, tasks, PRs, context search, providers/models & 6-rate pricing, accounts, profiles, role routes, GitHub pool, routing export/import, rework, system health, and slimmed config) are mapped through an allow-list in `dashboard/facade.py` to signed Redis RPC actions handled by `tlmc run control`, with secret body fields (`api_key`, `coding_plan_key`, `monitor_api_key`, `oauth_token`, `token`) automatically redacted before audit logging. No solver HTTP server or direct PostgreSQL write access is required.
+
+## License
+
+This project is licensed under the [GNU General Public License v3.0 (GPL-3.0)](./LICENSE).

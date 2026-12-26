@@ -113,6 +113,15 @@ class FacadeV2Tests(TestCase):
             )
             self.assertEqual(
                 self.client.post(
+                    "/api/v1/tasks/sync-policy",
+                    data="{}",
+                    content_type="application/json",
+                    **self.auth,
+                ).status_code,
+                200,
+            )
+            self.assertEqual(
+                self.client.post(
                     f"/api/v1/tasks/{self.tid}/resume",
                     data="{}",
                     content_type="application/json",
@@ -162,6 +171,7 @@ class FacadeV2Tests(TestCase):
                 ("accounts.disable", {"name": "glm-1", "reason": "maintenance"}),
                 ("accounts.refresh", {"name": "glm-1"}),
                 ("accounts.set_limits", {"name": "glm-1", "priority": 5, "max_concurrent": 3}),
+                ("tasks.sync_policy", {}),
                 ("tasks.resume", {"task_id": self.tid}),
                 ("tasks.rebind_account", {"task_id": self.tid, "account": "codex-1"}),
                 ("problems.unprovable_report", {"id": "00000000001"}),
@@ -172,7 +182,8 @@ class FacadeV2Tests(TestCase):
                 ("ctx.search", {"q": "Schur", "limit": 30}),
             ],
         )
-        self.assertIsInstance(recorded[14][1]["run_id"], int)
+        self.assertIsInstance(recorded[15][1]["run_id"], int)
+        self.assertTrue(AuditLog.objects.filter(path="/api/v1/tasks/sync-policy").exists())
         self.assertTrue(AuditLog.objects.filter(path=f"/api/v1/tasks/{self.tid}/resume").exists())
         self.assertTrue(AuditLog.objects.filter(path=f"/api/v1/tasks/{self.tid}/rebind-account").exists())
         self.assertTrue(AuditLog.objects.filter(path="/api/v1/accounts/glm-1/limits").exists())

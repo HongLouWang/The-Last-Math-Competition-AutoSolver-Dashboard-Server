@@ -88,6 +88,7 @@ ROUTES: tuple[_Route, ...] = (
     _Route("POST", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/refresh$"), "accounts.refresh", "write", {"name": "name"}),
     _Route("PUT", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})/limits$"), "accounts.set_limits", "write", {"name": "name"}),
     _Route("DELETE", re.compile(r"^accounts/(?P<name>[A-Za-z0-9._-]{1,64})$"), "accounts.remove", "write", {"name": "name"}),
+    _Route("POST", re.compile(r"^tasks/sync-policy$"), "tasks.sync_policy", "write", {}),
     _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/resume$"), "tasks.resume", "write", {"id": "task_id"}),
     _Route("POST", re.compile(r"^tasks/(?P<id>[0-9a-fA-F-]{36})/rebind-account$"), "tasks.rebind_account", "write", {"id": "task_id"}),
     _Route("GET", re.compile(r"^problems/(?P<id>\d{11})/unprovable-report$"), "problems.unprovable_report", "read", {"id": "id"}),

@@ -2,7 +2,9 @@
 
 [English](./README.md)
 
-面向 **The Last Math Competition AutoSolver** 的 Django + Uvicorn (ASGI) 控制台后端服务。
+面向非官方项目 **[TLMC AutoSolver](https://github.com/HongLouWang/The-Last-Math-Competition-AutoSolver)**（[The Last Math Competition](https://github.com/RSI-Labs/The-Last-Math-Competition)）的 Django + Uvicorn (ASGI) 控制台后端服务。
+
+> **免责声明**：本项目与 RSI-Labs 无任何隶属、赞助或官方合作关系。请遵守比赛规则以及你所接入的各第三方 AI 服务商或平台的服务条款。
 
 ## 安全与密钥配置（`SK/sk.json`）
 

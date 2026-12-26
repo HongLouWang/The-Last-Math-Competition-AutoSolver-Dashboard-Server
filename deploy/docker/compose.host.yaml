@@ -19,6 +19,8 @@ services:
       DJANGO_SK_FILE: /run/secrets/sk.json
       DJANGO_DB_PATH: /app/var/db.sqlite3
       DJANGO_STATIC_ROOT: /var/www/tlmc-dashboard-static
+      DASHBOARD_ACCESS_KEY_HASH: ${DASHBOARD_ACCESS_KEY_HASH:-}
+      TLMC_CONTROL_HMAC_KEY: ${TLMC_CONTROL_HMAC_KEY:-}
     volumes:
       - ${DASHBOARD_SK_FILE:-/opt/tlmc-dashboard-server/SK/sk.json}:/run/secrets/sk.json:ro
       - ${DASHBOARD_VAR_DIR:-/opt/tlmc-dashboard-server/var}:/app/var

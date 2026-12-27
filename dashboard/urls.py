@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from django.urls import path
 
-from dashboard import facade, views, views_audit, views_auth
+from dashboard import facade, mcp, views, views_audit, views_auth
 
 app_name = "dashboard"
 
 urlpatterns = [
     path("", views.index, name="index"),
     path("healthz", views.healthz, name="healthz"),
+    path("mcp", mcp.mcp_endpoint, name="mcp"),
+    path("mcp/", mcp.mcp_endpoint, name="mcp-slash"),
     path("api/auth/login", views_auth.login, name="auth-login"),
     path("api/auth/logout", views_auth.logout, name="auth-logout"),
     path("api/auth/me", views_auth.me, name="auth-me"),

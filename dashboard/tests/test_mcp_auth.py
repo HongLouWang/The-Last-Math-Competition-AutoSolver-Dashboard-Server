@@ -43,7 +43,7 @@ class McpAuthAndFacadeHelperTests(TestCase):
     def tearDown(self) -> None:
         clear_verified_key_cache()
 
-    def _req(self, token: str | None = None, *, ip: str = "10.10.0.5"):
+    def _req(self, token: str | None = None, *, ip: str = "10.0.0.5"):
         headers = {}
         if token is not None:
             headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
@@ -67,7 +67,7 @@ class McpAuthAndFacadeHelperTests(TestCase):
             token_digest=token_digest(tok),
             last_seen_at=now - timedelta(hours=2),
             expires_at=old_exp,
-            ip="10.10.0.1",
+            ip="10.0.0.1",
         )
 
         auth = authenticate_mcp_request(self._req(tok))
@@ -106,14 +106,14 @@ class McpAuthAndFacadeHelperTests(TestCase):
     def test_access_key_brute_force_rate_limit_and_audit_log(self) -> None:
         for _ in range(5):
             with self.assertRaises(McpAuthError) as bad:
-                authenticate_mcp_request(self._req("wrong-secret-key", ip="10.20.0.9"))
+                authenticate_mcp_request(self._req("wrong-secret-key", ip="10.0.0.9"))
             self.assertEqual(bad.exception.status, 401)
 
-        self.assertEqual(LoginAttempt.objects.filter(ip="10.20.0.9", ok=False).count(), 5)
+        self.assertEqual(LoginAttempt.objects.filter(ip="10.0.0.9", ok=False).count(), 5)
         self.assertEqual(AuditLog.objects.filter(method="MCP", status=401).count(), 5)
 
         with self.assertRaises(McpAuthError) as limited:
-            authenticate_mcp_request(self._req(RAW_ACCESS_KEY, ip="10.20.0.9"))
+            authenticate_mcp_request(self._req(RAW_ACCESS_KEY, ip="10.0.0.9"))
         self.assertEqual(limited.exception.status, 429)
         self.assertEqual(limited.exception.headers.get("Retry-After"), "60")
 

@@ -226,27 +226,99 @@ _REDACTED_BODY_KEYS = frozenset(
 )
 
 
-def _sanitize_audit_payload(obj: Any) -> Any:
+def sanitize_audit_payload(obj: Any) -> Any:
     if isinstance(obj, dict):
         return {
-            k: ("[REDACTED]" if isinstance(k, str) and k.lower() in _REDACTED_BODY_KEYS else _sanitize_audit_payload(v))
+            k: ("[REDACTED]" if isinstance(k, str) and k.lower() in _REDACTED_BODY_KEYS else sanitize_audit_payload(v))
             for k, v in obj.items()
         }
     if isinstance(obj, list):
-        return [_sanitize_audit_payload(v) for v in obj]
+        return [sanitize_audit_payload(v) for v in obj]
     return obj
 
 
-def _audit_detail(action: str, body: dict[str, Any]) -> dict[str, Any]:
+_sanitize_audit_payload = sanitize_audit_payload
+
+
+def build_audit_detail(action: str, body: dict[str, Any], *, auth_mode: str | None = None) -> dict[str, Any]:
     if action == "config.patch":
         patch = body.get("patch") if isinstance(body.get("patch"), dict) else {}
-        return {
+        out: dict[str, Any] = {
             "action": action,
             "keys": sorted(patch.keys()),
             "confirm": bool(body.get("confirm", False)),
             "reason": str(body.get("reason", ""))[:300],
         }
-    return {"action": action, "body": _sanitize_audit_payload(body)}
+    else:
+        out = {"action": action, "body": sanitize_audit_payload(body)}
+    if auth_mode is not None:
+        out["auth"] = auth_mode
+    return out
+
+
+_audit_detail = build_audit_detail
+
+
+class PdfAssemblyError(Exception):
+    def __init__(self, status: int, code: str, detail: str):
+        super().__init__(f"{status} {code}: {detail}")
+        self.status = status
+        self.code = code
+        self.detail = detail
+
+
+def assemble_task_pdf_bytes(
+    client: ControlClient,
+    *,
+    task_id: str,
+    source: str = "workspace",
+    actor: str,
+) -> bytes:
+    """Fetch and validate chunked report.pdf bytes up to 20 MiB from AutoSolver."""
+    buf = bytearray()
+    offset = 0
+    eof = False
+    for _ in range(_PDF_MAX_CHUNKS):
+        chunk = client.call(
+            "artifacts.read_pdf_chunk",
+            {
+                "task_id": task_id,
+                "source": source,
+                "offset": offset,
+                "chunk_bytes": _PDF_CHUNK_BYTES,
+            },
+            actor=actor,
+            timeout_s=READ_TIMEOUT_S,
+        )
+        if not isinstance(chunk, dict) or "b64" not in chunk:
+            raise PdfAssemblyError(502, "bad_reply", "malformed pdf chunk")
+
+        try:
+            raw = base64.b64decode(chunk["b64"], validate=True)
+        except (ValueError, TypeError) as exc:
+            raise PdfAssemblyError(502, "bad_reply", "invalid pdf chunk base64") from exc
+
+        if len(buf) + len(raw) > _PDF_MAX_BYTES:
+            raise PdfAssemblyError(502, "payload_too_large", "pdf exceeds 20 MiB limit")
+        buf.extend(raw)
+
+        if chunk.get("eof"):
+            eof = True
+            break
+
+        if not raw:
+            raise PdfAssemblyError(502, "bad_reply", "empty non-eof pdf chunk")
+
+        next_offset = chunk.get("next_offset")
+        if not isinstance(next_offset, int) or isinstance(next_offset, bool) or next_offset <= offset:
+            raise PdfAssemblyError(502, "bad_reply", "invalid next_offset")
+        offset = next_offset
+
+    if not eof:
+        raise PdfAssemblyError(502, "payload_too_large", "pdf exceeds max chunk limit")
+    if not buf:
+        raise PdfAssemblyError(502, "bad_reply", "empty pdf")
+    return bytes(buf)
 
 
 @csrf_exempt
@@ -338,57 +410,12 @@ def handle_task_artifact_pdf(request: HttpRequest, task_id: Any) -> HttpResponse
 
     _, actor = _actor_for(request)
     source = request.GET.get("source") or "workspace"
-    tid = str(task_id)
+    try:
+        pdf_bytes = assemble_task_pdf_bytes(client, task_id=str(task_id), source=source, actor=actor)
+    except (ControlCallError, PdfAssemblyError) as exc:
+        return JsonResponse({"error": exc.code, "detail": exc.detail}, status=exc.status)
 
-    buf = bytearray()
-    offset = 0
-    eof = False
-    for _ in range(_PDF_MAX_CHUNKS):
-        try:
-            chunk = client.call(
-                "artifacts.read_pdf_chunk",
-                {
-                    "task_id": tid,
-                    "source": source,
-                    "offset": offset,
-                    "chunk_bytes": _PDF_CHUNK_BYTES,
-                },
-                actor=actor,
-                timeout_s=READ_TIMEOUT_S,
-            )
-        except ControlCallError as exc:
-            return JsonResponse({"error": exc.code, "detail": exc.detail}, status=exc.status)
-
-        if not isinstance(chunk, dict) or "b64" not in chunk:
-            return JsonResponse({"error": "bad_reply", "detail": "malformed pdf chunk"}, status=502)
-
-        try:
-            raw = base64.b64decode(chunk["b64"], validate=True)
-        except (ValueError, TypeError):
-            return JsonResponse({"error": "bad_reply", "detail": "invalid pdf chunk base64"}, status=502)
-
-        if len(buf) + len(raw) > _PDF_MAX_BYTES:
-            return JsonResponse({"error": "payload_too_large", "detail": "pdf exceeds 20 MiB limit"}, status=502)
-        buf.extend(raw)
-
-        if chunk.get("eof"):
-            eof = True
-            break
-
-        if not raw:
-            return JsonResponse({"error": "bad_reply", "detail": "empty non-eof pdf chunk"}, status=502)
-
-        next_offset = chunk.get("next_offset")
-        if not isinstance(next_offset, int) or isinstance(next_offset, bool) or next_offset <= offset:
-            return JsonResponse({"error": "bad_reply", "detail": "invalid next_offset"}, status=502)
-        offset = next_offset
-
-    if not eof:
-        return JsonResponse({"error": "payload_too_large", "detail": "pdf exceeds max chunk limit"}, status=502)
-    if not buf:
-        return JsonResponse({"error": "bad_reply", "detail": "empty pdf"}, status=502)
-
-    resp = HttpResponse(bytes(buf), content_type="application/pdf")
+    resp = HttpResponse(pdf_bytes, content_type="application/pdf")
     resp["Cache-Control"] = "no-store"
     resp["Content-Disposition"] = 'inline; filename="report.pdf"'
     return resp

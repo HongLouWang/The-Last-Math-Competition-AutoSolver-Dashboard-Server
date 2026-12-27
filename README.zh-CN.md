@@ -73,6 +73,28 @@ curl -fsS http://127.0.0.1:8011/healthz
    - `redis_url`（`TLMC_REDIS_URL`）：建议使用仅限 `~tlmc:ctl:*`（`-@all +xadd +blpop +ping`）的专用 Redis ACL 账号。
 3. 所有 `/api/v1/*` 请求（涵盖状态、题目、任务、PR、全文上下文、供应商/模型目录与 6 项单价、推理账号、Agent 预设、角色路由、GitHub 池、路由拓扑导入导出、返工、系统健康与瘦身配置共 69 个 Facade 路由）均经由 `dashboard/facade.py` 白名单映射为签名 Redis RPC 动作，由 `tlmc run control` 处理，且审计落库前自动脱敏 `api_key`、`coding_plan_key`、`monitor_api_key`、`oauth_token`、`token` 等密钥字段；无需求解器暴露 HTTP 端口或直接写 PostgreSQL。
 
+## Streamable HTTP MCP 服务器（`/mcp`）
+
+`Dashboard-Server` 原生内置了零新增第三方依赖的**无状态 Streamable HTTP MCP 服务器**，挂载于 `/mcp`（及 `/mcp/`），外部 AI 客户端（Antigravity、Claude Code、Cursor 等）无需本地桥接或额外开放端口即可通过 JSON-RPC 2.0 直接监控与运维 `tlmc`。
+
+- **多 Worker 与 Apache 反代友好**：每个 `POST /mcp` 请求均为无状态自包含调用（返回 `application/json`，通知返回 `202 Accepted`，`GET`/`DELETE` 返回 `405`），可在多进程 Uvicorn（`DJANGO_WORKERS=2+`）与 Apache `mod_proxy_http` 拓扑下稳定运行，无需粘性会话或长连接 SSE。
+- **双模 Bearer 鉴权**：通过 `Authorization: Bearer <secret>` 认证，同时支持现有 30 天滑动 `Session` 令牌（审计操作者记为 `mcp:session-<id>`）与静态 `Access Key`（审计操作者记为 `mcp:access-key`，受 `LoginAttempt` 每分钟每 IP 5 次失败限流及 5 分钟进程内 SHA-256 摘要缓存保护）。
+- **客户端配置示例（Antigravity / Claude Code / Cursor）**：
+  ```json
+  {
+    "mcpServers": {
+      "tlmc": {
+        "type": "http",
+        "url": "https://<YOUR_SERVER_HOST>/mcp",
+        "headers": {
+          "Authorization": "Bearer <YOUR_ACCESS_KEY_OR_SESSION_TOKEN>"
+        }
+      }
+    }
+  }
+  ```
+- **工具目录、只读资源与审计过滤**：暴露 **76 个 1:1 扁平 MCP 工具**（36 个只读 + 40 个写操作，完整覆盖全部 69 个 Facade RPC 动作、分块组装的 `artifacts_read_pdf` 及 6 个 Dashboard 本地健康/审计/会话工具），附带严格 JSON Schema 校验与标准 MCP `annotations`；同时提供只读 `tlmc://*` 资源（`tlmc://status`、`tlmc://config`、`tlmc://health`、`tlmc://routing/roles`、`tlmc://problems/{problem_id}`、`tlmc://tasks/{task_id}`、`tlmc://tasks/{task_id}/artifacts/pdf`、`tlmc://runs/{run_id}`）。所有写工具均自动记录到 `AuditLog`（`method="MCP"`、`path="/mcp/<tool_name>"`）并在落库前递归脱敏敏感凭证，可通过 `GET /api/v1/audit-logs?method=MCP`（或 `audit_logs_list` 工具）过滤查看。
+
 ## 开源协议
 
 本项目基于 [GNU General Public License v3.0 (GPL-3.0)](./LICENSE) 协议开源。

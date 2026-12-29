@@ -120,7 +120,7 @@ class McpStreamableHttpTransportTests(TestCase):
         items = resp.json()
         self.assertEqual(len(items), 4)  # notification produces no response entry
         self.assertEqual(items[0], {"jsonrpc": "2.0", "id": 10, "result": {}})
-        self.assertEqual(len(items[1]["result"]["tools"]), 76)
+        self.assertEqual(len(items[1]["result"]["tools"]), 77)
         self.assertFalse(items[2]["result"]["isError"])
         self.assertEqual(items[2]["result"]["structuredContent"]["actor"], f"mcp:session-{self.sess.pk}")
         self.assertIn('"action": "status"', items[3]["result"]["contents"][0]["text"])

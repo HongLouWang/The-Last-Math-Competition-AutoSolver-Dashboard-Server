@@ -71,7 +71,7 @@ curl -fsS http://127.0.0.1:8011/healthz
    - `control_hmac_key`（`TLMC_CONTROL_HMAC_KEY`）：与 AutoSolver 侧 `SK/sk.json` 一致的 64 位十六进制共享密钥。
    - `cors_allowed_origins`（`DJANGO_CORS_ALLOWED_ORIGINS`）：显式前端来源列表（禁止使用 `*`）。
    - `redis_url`（`TLMC_REDIS_URL`）：建议使用仅限 `~tlmc:ctl:*`（`-@all +xadd +blpop +ping`）的专用 Redis ACL 账号。
-3. 所有 `/api/v1/*` 请求（涵盖状态、题目、任务、PR、全文上下文、供应商/模型目录与 6 项单价、推理账号、Agent 预设、角色路由、GitHub 池、路由拓扑导入导出、返工、系统健康与瘦身配置共 69 个 Facade 路由）均经由 `dashboard/facade.py` 白名单映射为签名 Redis RPC 动作，由 `tlmc run control` 处理，且审计落库前自动脱敏 `api_key`、`coding_plan_key`、`monitor_api_key`、`oauth_token`、`token` 等密钥字段；无需求解器暴露 HTTP 端口或直接写 PostgreSQL。
+3. 所有 `/api/v1/*` 请求（涵盖状态、统计、题目、任务、PR、全文上下文、供应商/模型目录与 6 项单价、推理账号、Agent 预设、角色路由、GitHub 池、路由拓扑导入导出、返工、系统健康与瘦身配置共 70 个 Facade 路由）均经由 `dashboard/facade.py` 白名单映射为签名 Redis RPC 动作，由 `tlmc run control` 处理，且审计落库前自动脱敏 `api_key`、`coding_plan_key`、`monitor_api_key`、`oauth_token`、`token` 等密钥字段；无需求解器暴露 HTTP 端口或直接写 PostgreSQL。
 
 ## Streamable HTTP MCP 服务器（`/mcp`）
 
@@ -93,7 +93,7 @@ curl -fsS http://127.0.0.1:8011/healthz
     }
   }
   ```
-- **工具目录、只读资源与审计过滤**：暴露 **76 个 1:1 扁平 MCP 工具**（36 个只读 + 40 个写操作，完整覆盖全部 69 个 Facade RPC 动作、分块组装的 `artifacts_read_pdf` 及 6 个 Dashboard 本地健康/审计/会话工具），附带严格 JSON Schema 校验与标准 MCP `annotations`；同时提供只读 `tlmc://*` 资源（`tlmc://status`、`tlmc://config`、`tlmc://health`、`tlmc://routing/roles`、`tlmc://problems/{problem_id}`、`tlmc://tasks/{task_id}`、`tlmc://tasks/{task_id}/artifacts/pdf`、`tlmc://runs/{run_id}`）。所有写工具均自动记录到 `AuditLog`（`method="MCP"`、`path="/mcp/<tool_name>"`）并在落库前递归脱敏敏感凭证，可通过 `GET /api/v1/audit-logs?method=MCP`（或 `audit_logs_list` 工具）过滤查看。
+- **工具目录、只读资源与审计过滤**：暴露 **77 个 1:1 扁平 MCP 工具**（37 个只读 + 40 个写操作，完整覆盖全部 70 个 Facade RPC 动作、分块组装的 `artifacts_read_pdf` 及 6 个 Dashboard 本地健康/审计/会话工具），附带严格 JSON Schema 校验与标准 MCP `annotations`；同时提供只读 `tlmc://*` 资源（`tlmc://status`、`tlmc://config`、`tlmc://health`、`tlmc://routing/roles`、`tlmc://problems/{problem_id}`、`tlmc://tasks/{task_id}`、`tlmc://tasks/{task_id}/artifacts/pdf`、`tlmc://runs/{run_id}`）。所有写工具均自动记录到 `AuditLog`（`method="MCP"`、`path="/mcp/<tool_name>"`）并在落库前递归脱敏敏感凭证，可通过 `GET /api/v1/audit-logs?method=MCP`（或 `audit_logs_list` 工具）过滤查看。
 
 ## 开源协议
 

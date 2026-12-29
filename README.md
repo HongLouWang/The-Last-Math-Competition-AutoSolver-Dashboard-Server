@@ -74,7 +74,7 @@ curl -fsS http://127.0.0.1:8011/healthz
    - `cors_allowed_origins` (`DJANGO_CORS_ALLOWED_ORIGINS`): explicit frontend origin list (never `*`).
    - `redis_url` (`TLMC_REDIS_URL`): recommended to use a dedicated Redis ACL user restricted to `~tlmc:ctl:*`
      (`-@all +xadd +blpop +ping`).
-3. All `/api/v1/*` requests (69 facade routes covering status, problems, tasks, PRs, context search, providers/models & 6-rate pricing, accounts, profiles, role routes, GitHub pool, routing export/import, rework, system health, and slimmed config) are mapped through an allow-list in `dashboard/facade.py` to signed Redis RPC actions handled by `tlmc run control`, with secret body fields (`api_key`, `coding_plan_key`, `monitor_api_key`, `oauth_token`, `token`) automatically redacted before audit logging. No solver HTTP server or direct PostgreSQL write access is required.
+3. All `/api/v1/*` requests (70 facade routes covering status, statistics, problems, tasks, PRs, context search, providers/models & 6-rate pricing, accounts, profiles, role routes, GitHub pool, routing export/import, rework, system health, and slimmed config) are mapped through an allow-list in `dashboard/facade.py` to signed Redis RPC actions handled by `tlmc run control`, with secret body fields (`api_key`, `coding_plan_key`, `monitor_api_key`, `oauth_token`, `token`) automatically redacted before audit logging. No solver HTTP server or direct PostgreSQL write access is required.
 
 ## Streamable HTTP MCP Server (`/mcp`)
 
@@ -96,7 +96,7 @@ curl -fsS http://127.0.0.1:8011/healthz
     }
   }
   ```
-- **Tools, Resources & Audit Logging:** Exposes **76 1:1 flat MCP tools** (36 read + 40 write, covering all 69 facade RPC actions, chunked `artifacts_read_pdf`, and 6 Dashboard-local health/audit/session tools) with strict JSON Schema validation and MCP `annotations`, plus read-only `tlmc://*` resources (`tlmc://status`, `tlmc://config`, `tlmc://health`, `tlmc://routing/roles`, `tlmc://problems/{problem_id}`, `tlmc://tasks/{task_id}`, `tlmc://tasks/{task_id}/artifacts/pdf`, `tlmc://runs/{run_id}`). Every write tool call is recorded in `AuditLog` with `method="MCP"`, `path="/mcp/<tool_name>"`, and automatic recursive secret redaction; filter MCP activity via `GET /api/v1/audit-logs?method=MCP` (or the `audit_logs_list` MCP tool).
+- **Tools, Resources & Audit Logging:** Exposes **77 1:1 flat MCP tools** (37 read + 40 write, covering all 70 facade RPC actions, chunked `artifacts_read_pdf`, and 6 Dashboard-local health/audit/session tools) with strict JSON Schema validation and MCP `annotations`, plus read-only `tlmc://*` resources (`tlmc://status`, `tlmc://config`, `tlmc://health`, `tlmc://routing/roles`, `tlmc://problems/{problem_id}`, `tlmc://tasks/{task_id}`, `tlmc://tasks/{task_id}/artifacts/pdf`, `tlmc://runs/{run_id}`). Every write tool call is recorded in `AuditLog` with `method="MCP"`, `path="/mcp/<tool_name>"`, and automatic recursive secret redaction; filter MCP activity via `GET /api/v1/audit-logs?method=MCP` (or the `audit_logs_list` MCP tool).
 
 ## License
 

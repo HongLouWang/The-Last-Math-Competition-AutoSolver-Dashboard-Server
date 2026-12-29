@@ -58,7 +58,7 @@ def _dispatch_method(method: str, params: dict[str, Any], auth: McpAuthContext) 
                 "version": SERVER_VERSION,
             },
             "instructions": (
-                "TLMC AutoSolver Operator MCP Server. Provides 76 1:1 tools and tlmc://* resources "
+                "TLMC AutoSolver Operator MCP Server. Provides 77 1:1 tools and tlmc://* resources "
                 "for pipeline monitoring, proof artifact inspection, 4-layer AI routing, and task governance."
             ),
         }

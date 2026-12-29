@@ -1,4 +1,4 @@
-"""Complete 76-tool 1:1 flat MCP catalog for TLMC AutoSolver Dashboard Server."""
+"""Complete 77-tool 1:1 flat MCP catalog for TLMC AutoSolver Dashboard Server."""
 
 from __future__ import annotations
 
@@ -209,11 +209,11 @@ def _handle_auth_sessions_revoke_others(_args: dict[str, Any], auth: McpAuthCont
     return {"revoked_count": revoked_count}
 
 
-# --- Complete 76-Tool 1:1 Registry ---
+# --- Complete 77-Tool 1:1 Registry ---
 
 
 TOOLS: tuple[McpToolSpec, ...] = (
-    # 5.1 Global Status, System Health & Lifecycle (7: 6 Read, 1 Write)
+    # 5.1 Global Status, System Health & Lifecycle (8: 7 Read, 1 Write)
     McpToolSpec(
         name="status",
         description="Get global AutoSolver pipeline status, pause levels, problem/task counts, and running workers.",
@@ -228,6 +228,26 @@ TOOLS: tuple[McpToolSpec, ...] = (
         kind="read",
         rpc_action="quota",
         input_schema=obj_schema(),
+        annotations=_ann_read(),
+    ),
+    McpToolSpec(
+        name="stats",
+        description=(
+            "Get problem outcome statistics (full snapshot: proved, disproved, unprovable, no conclusion, triage, "
+            "review pass rates, PR funnel, prover success by model/agent) and AI usage for a time window "
+            "(tokens, recorded cost, LLM calls, tool calls by model, agent, role, provider, account, profile)."
+        ),
+        kind="read",
+        rpc_action="stats",
+        input_schema=obj_schema(
+            {
+                "range": str_prop(description="Usage window", enum=("all", "24h", "7d", "30d", "custom")),
+                "since": str_prop(description="ISO-8601 start; required when range=custom", max_length=64, nullable=True),
+                "until": str_prop(description="ISO-8601 end (exclusive) for range=custom", max_length=64, nullable=True),
+                "tz": str_prop(description="IANA time zone for daily buckets (default UTC)", min_length=1, max_length=64),
+                "fresh": bool_prop(description="Bypass the 60 s cache and recompute"),
+            }
+        ),
         annotations=_ann_read(),
     ),
     McpToolSpec(
@@ -1256,7 +1276,7 @@ TOOLS_BY_NAME: dict[str, McpToolSpec] = {spec.name: spec for spec in TOOLS}
 
 
 def list_tools_payload() -> list[dict[str, Any]]:
-    """Serialize all 76 MCP tools for `tools/list`."""
+    """Serialize all 77 MCP tools for `tools/list`."""
     return [
         {
             "name": spec.name,

@@ -36,6 +36,7 @@ class _Route:
 ROUTES: tuple[_Route, ...] = (
     _Route("GET", re.compile(r"^status$"), "status", "read", {}),
     _Route("GET", re.compile(r"^quota$"), "quota", "read", {}),
+    _Route("GET", re.compile(r"^stats$"), "stats", "read", {}),
     _Route("GET", re.compile(r"^events$"), "events.list", "read", {}),
     _Route("GET", re.compile(r"^problems$"), "problems.list", "read", {}),
     _Route("GET", re.compile(r"^problems/(?P<id>\d{11})$"), "problems.get", "read", {"id": "id"}),
@@ -155,7 +156,7 @@ ROUTES: tuple[_Route, ...] = (
 
 _INT_QUERY_KEYS = frozenset({"limit", "offset", "after_id", "snapshots_limit", "run_id", "chunk_bytes"})
 _FLOAT_QUERY_KEYS = frozenset({"min_triage", "max_triage"})
-_BOOL_QUERY_KEYS = frozenset({"has_rejection", "triaged"})
+_BOOL_QUERY_KEYS = frozenset({"has_rejection", "triaged", "fresh"})
 _INT_PARAM_KEYS = frozenset({("prs.get", "id"), ("ctx.steps", "run_id")})
 
 _cached_client: tuple[str, bytes, ControlClient] | None = None

@@ -1,4 +1,4 @@
-"""Tests for the 76-tool 1:1 MCP catalog, strict JSON Schema validation, PDF reading, and AuditLog redaction."""
+"""Tests for the 77-tool 1:1 MCP catalog, strict JSON Schema validation, PDF reading, and AuditLog redaction."""
 
 from __future__ import annotations
 
@@ -70,12 +70,12 @@ class McpToolsCatalogTests(TestCase):
 
     def test_catalog_count_naming_annotations_and_1_to_1_facade_coverage(self) -> None:
         payload = list_tools_payload()
-        self.assertEqual(len(TOOLS), 76)
-        self.assertEqual(len(payload), 76)
+        self.assertEqual(len(TOOLS), 77)
+        self.assertEqual(len(payload), 77)
 
         reads = [t for t in TOOLS if t.kind == "read"]
         writes = [t for t in TOOLS if t.kind == "write"]
-        self.assertEqual(len(reads), 36)
+        self.assertEqual(len(reads), 37)
         self.assertEqual(len(writes), 40)
 
         for spec in TOOLS:
@@ -85,9 +85,9 @@ class McpToolsCatalogTests(TestCase):
             self.assertIs(spec.input_schema.get("additionalProperties"), False)
             self.assertEqual(spec.annotations["readOnlyHint"], spec.kind == "read")
 
-        # Every single one of the 69 facade control actions must have an exact 1:1 MCP tool
+        # Every single one of the 70 facade control actions must have an exact 1:1 MCP tool
         facade_actions = {r.action for r in ROUTES}
-        self.assertEqual(len(facade_actions), 69)
+        self.assertEqual(len(facade_actions), 70)
         rpc_actions_in_mcp = {t.rpc_action for t in TOOLS if t.rpc_action is not None}
         self.assertEqual(facade_actions, rpc_actions_in_mcp)
 

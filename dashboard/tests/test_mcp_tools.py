@@ -17,7 +17,7 @@ from dashboard.control_client import ControlCallError
 from dashboard.facade import ROUTES
 from dashboard.mcp.auth import McpAuthContext
 from dashboard.mcp.schemas import InvalidParamsError
-from dashboard.mcp.tools import TOOLS, TOOLS_BY_NAME, call_tool, list_tools_payload
+from dashboard.mcp.tools import TOOLS, call_tool, list_tools_payload
 from dashboard.models import AuditLog, Session
 
 _TOOL_NAME_RE = re.compile(r"^[a-z0-9_]{1,64}$")

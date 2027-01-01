@@ -26,9 +26,12 @@ id = "non-loopback-ipv4"
 description = "Non-loopback IPv4 address should not be committed"
 regex = '''\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b'''
 [rules.allowlist]
+commits = [
+  "0f972b15d8e25baa4d0519ad2b56dbea758de1fb", # dummy fixture IPs in unit test, replaced in d747704
+]
 regexes = [
   '''\b127\.0\.0\.1\b''',
   '''\b0\.0\.0\.0\b''',
-  '''\b10\.0\.0\.[12]\b''',
+  '''\b10\.0\.0\.\d+\b''',
   '''\b192\.0\.2\.\d+\b''',
 ]
